@@ -138,7 +138,6 @@ const views = ['front', 'heroes', 'controls', 'settings'];
 function show(view: string): void {
   for (const v of views) $(v).hidden = v !== view;
   menu.classList.toggle('reading', view !== 'front' && view !== 'heroes');
-  menu.classList.toggle('wide', view === 'controls');
   posing = view === 'heroes';
   if (posing) stir = Infinity;
   else if (stir > 0) stir = 1.5;

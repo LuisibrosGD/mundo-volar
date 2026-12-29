@@ -8,7 +8,8 @@ body { margin: 0; overflow: hidden; background: #171430; color: var(--ink); font
   position: fixed; inset: 0; padding: 40px clamp(28px, 7vw, 120px); overflow: auto; display: flex;
   background: linear-gradient(90deg, #110e26d0, #110e2690 32%, #110e2600 62%);
 }
-#menu.reading { background: linear-gradient(90deg, #110e26e6, #110e26b8 36%, #110e2600 72%); }
+/* Controles y ajustes van al centro, sobre el héroe: el fondo se oscurece parejo. */
+#menu.reading { background: #110e26d8; }
 /* Los márgenes automáticos centran sin cortar el contenido en ventanas bajas. */
 #menu section { margin: auto 0; width: min(380px, 100%); }
 h1 { margin: 0 0 36px; font-size: clamp(56px, 8vw, 112px); line-height: 0.92; font-weight: 700; letter-spacing: -0.03em; }
@@ -26,8 +27,10 @@ nav button:hover { color: #fff; }
 #picks button[aria-pressed='true'] { color: var(--fire); }
 #picks kbd { font-size: 15px; letter-spacing: 0; color: var(--soft); }
 #about { margin: 20px 0 0; max-width: 32ch; min-height: 3em; color: var(--ink); }
-#menu.wide { background: #110e26d8; }
-#menu.wide #controls { width: min(1180px, 100%); }
+#menu.reading section { margin: auto; }
+#menu.reading h2 { text-align: center; }
+#menu.reading nav { align-items: center; }
+#menu #controls { width: min(1180px, 100%); }
 #keyboard svg { display: block; width: 100%; overflow: visible; }
 #keyboard text { fill: var(--soft); font-size: 14px; text-anchor: middle; }
 #keyboard .name { font-size: 18px; font-weight: 600; fill: var(--ink); }
@@ -48,7 +51,7 @@ nav button:hover { color: #fff; }
 :focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 4px; }
 #note { margin: 16px 0 0; color: #ffc3a8; }
 #note:empty { display: none; }
-dl { margin: 0; display: grid; gap: 8px; }
+dl { margin: 0 auto; width: fit-content; display: grid; gap: 8px; }
 dl div { display: grid; grid-template-columns: 92px 1fr; }
 dt { font-weight: 600; }
 dd { margin: 0; color: var(--soft); }
@@ -67,5 +70,4 @@ select { font: inherit; color: var(--ink); background: #2a2546; border: 1px soli
 .help.on { transition-delay: 0.7s; }
 kbd { font: inherit; font-weight: 600; padding: 2px 8px; margin-right: 4px; border-radius: 4px; background: #110e26b0; }
 @media (max-width: 800px) {
-  #menu.reading { background: #110e26c8; }
   .help { flex-wrap: wrap; justify-content: center; width: 90%; gap: 10px 18px; } }
