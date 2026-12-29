@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mundo Volar</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23171430'/><circle cx='16' cy='16' r='9.500' fill='%23ff6a3d'/><circle cx='17.200' cy='15.400' r='8' fill='%230d0e16'/></svg>">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<p id="hint" role="status">El viento te regresa a la ciudad</p>
+<p id="toast" role="status"></p>
+<ul class="help" aria-hidden="true">
+  <li><kbd>W</kbd> volar</li>
+  <li><kbd>Shift</kbd> acelerar</li>
+  <li><kbd>Espacio</kbd> subir</li>
+  <li><kbd>Q</kbd> bajar</li>
+  <li><kbd>C</kbd> dejarse caer</li>
+</ul>
+<ul class="help" aria-hidden="true">
+  <li><kbd>Clic</kbd> mantener y soltar la onda</li>
+  <li><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> héroe</li>
+  <li><kbd>R</kbd> reiniciar</li>
+  <li><kbd>Esc</kbd> pausa</li>
+</ul>
+
+<ul id="ground-help" class="help" aria-hidden="true">
+  <li><kbd>Shift</kbd> correr</li>
+  <li><kbd>Espacio</kbd> saltar; mantenlo para saltar más alto</li>
+  <li><kbd>Espacio</kbd><kbd>Espacio</kbd> volar</li>
+</ul>
+
+<main id="menu">
+  <section id="front">
+    <h1 id="title">Mundo Volar</h1>
+    <button id="play" class="main">Volar</button>
+    <p id="note" role="status"></p>
+    <nav>
+      <button id="home" hidden>Volver al malecón</button>
+      <button data-view="heroes">Héroe: <span id="hero-name"></span></button>
+      <button data-view="controls">Controles</button>
+      <button data-view="settings">Ajustes</button>
+    </nav>
+  </section>
+
+  <section id="heroes" aria-labelledby="heroes-title" hidden>
+    <h2 id="heroes-title">Elige tu héroe</h2>
+    <div id="picks"></div>
+    <p id="about" role="status"></p>
+    <nav><button data-view="front">Volver</button></nav>
+  </section>
+
+  <section id="controls" aria-labelledby="controls-title" hidden>
+    <h2 id="controls-title">Controles</h2>
+    <div id="keyboard"></div>
+    <dl>
+      <div><dt>Mouse</dt><dd>mirar y dirigir</dd></div>
+      <div><dt>W</dt><dd>avanzar hacia donde miras</dd></div>
+      <div><dt>Shift</dt><dd>correr; volando, acelerar a fondo</dd></div>
+      <div><dt>S</dt><dd>frenar</dd></div>
+      <div><dt>A, D</dt><dd>ladearse</dd></div>
+      <div><dt>Espacio</dt><dd>un toque, saltar; mantener y soltar, saltar más alto; dos toques, volar; volando, subir</dd></div>
+      <div><dt>Q</dt><dd>bajar; desde lo alto, picada</dd></div>
+      <div><dt>C</dt><dd>dejar de volar y caer; de más alto, más fuerte</dd></div>
+      <div><dt>Clic</dt><dd>mantener y soltar la onda</dd></div>
+      <div><dt>1, 2, 3</dt><dd>cambiar de héroe</dd></div>
+      <div><dt>R</dt><dd>dejar todo como estaba</dd></div>
+      <div><dt>Esc</dt><dd>pausa</dd></div>
+    </dl>
+    <nav><button data-view="front">Volver</button></nav>
+  </section>
+
+  <section id="settings" aria-labelledby="settings-title" hidden>
+    <h2 id="settings-title">Ajustes</h2>
+    <div class="fields">
+      <label>Sensibilidad del mouse <input id="sense" type="range" min="0.3" max="2.5" step="0.05"></label>
+      <label>Sacudida de cámara <input id="shake" type="range" min="0" max="1" step="0.05"></label>
+      <label>Apertura al acelerar <input id="wide" type="range" min="0" max="1" step="0.05"></label>
+      <label>Volumen <input id="volume" type="range" min="0" max="1" step="0.01"></label>
+      <label>Invertir arriba y abajo <input id="invert" type="checkbox"></label>
+      <label>Calidad <select id="quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label>
+    </div>
+    <nav><button data-view="front">Volver</button></nav>
+  </section>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

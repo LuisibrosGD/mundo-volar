@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.glb binary
+*.jpg binary
+# Lo genera npm run build
+"Mundo Volar.html" -diff linguist-generated
