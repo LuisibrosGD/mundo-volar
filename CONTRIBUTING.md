@@ -51,3 +51,7 @@ El juego abre en http://localhost:5174. El puerto es fijo: si está ocupado, Vit
 | `world.test.ts`, `camera.test.ts`, `settings.test.ts` | Geometría, cámara y ajustes guardados |
 
 El dibujo, el timbre de los sonidos y cómo se siente el juego no tienen prueba automática: hay que verlos y oírlos.
+
+## Publicar
+
+Cada cambio que llega a `main` corre las pruebas y, si pasan, se publica solo en https://luisibrosgd.github.io/mundo-volar/. Lo hace `.github/workflows/publicar.yml`.

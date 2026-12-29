@@ -4,7 +4,9 @@ Juego 3D para el navegador en el que eres un superhéroe oscuro que vuela sobre 
 
 ![Eclipse suelta su onda junto a la fuente de la plaza](docs/img/plaza.jpg)
 
-**Para jugar:** descarga [`Mundo Volar.html`](Mundo%20Volar.html) y ábrelo con doble clic en Chrome o Edge. Es un solo archivo y no necesita internet. Hace falta computadora, con teclado y mouse.
+**[Jugar ahora](https://luisibrosgd.github.io/mundo-volar/)** en Chrome o Edge. Hace falta computadora, con teclado y mouse.
+
+Para jugar sin internet, descarga [`Mundo Volar.html`](Mundo%20Volar.html) y ábrelo con doble clic.
 
 | | |
 |---|---|

@@ -10,7 +10,7 @@ Por qué el juego está hecho así. Antes de cambiar una de estas cosas, lee qu�
 
 ## 2. Un solo archivo HTML
 
-- **Por qué:** se abre con doble clic y sin internet.
+- **Por qué:** se abre con doble clic y sin internet. El mismo archivo se publica en GitHub Pages.
 - **Costo:** pesa unos 7 MB, y cada modelo o sonido nuevo lo hace crecer.
 
 ## 3. Reglas separadas del dibujo
