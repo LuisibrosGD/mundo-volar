@@ -57,7 +57,7 @@ Hecho con TypeScript, Three.js, Rapier, Vite y Vitest. La ciudad, los efectos y 
 | [docs/ampliar.md](docs/ampliar.md) | Pasos para agregar un héroe, onda, objeto, edificio, ajuste o tecla |
 | [docs/decisiones.md](docs/decisiones.md) | Por qué se eligió cada cosa y qué se descartó |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Cómo hacer un cambio y revisarlo |
-| Planes de las etapas [1](docs/plan-1-vuelo.md), [2](docs/plan-2-onda.md), [3](docs/plan-3-heroes.md) y [4](docs/plan-4-barrio.md) | Historia de la construcción |
+| Planes de las etapas [1](docs/plan-1-vuelo.md), [2](docs/plan-2-onda.md), [3](docs/plan-3-heroes.md), [4](docs/plan-4-barrio.md) y [5](docs/plan-5-sonido.md) | Historia de la construcción |
 
 ## Estado
 
@@ -65,4 +65,4 @@ Hecho con TypeScript, Three.js, Rapier, Vite y Vitest. La ciudad, los efectos y 
 - [x] Etapa 2: onda y objetos
 - [x] Etapa 3: los tres héroes
 - [x] Etapa 4: barrio
-- [ ] Etapa 5: sonido, ajustes y rendimiento
+- [x] Etapa 5: sonido, ajustes y rendimiento

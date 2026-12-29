@@ -62,8 +62,15 @@ No cambies `PANE` para un solo estilo: es la medida de todas las ventanas y de l
 
 1. `src/core/settings.ts`: el campo en `Settings`, su valor normal en `DEFAULTS` y su lectura en `readSettings`. Lo guardado puede venir dañado: siempre se revisa.
 2. `index.html`: su control, en la sección `settings`.
-3. `src/main.ts`: conéctalo junto a los demás. ⚠
+3. `src/main.ts`: agrégalo a la lista de su tipo, en `showSettings` y donde se escuchan los cambios. ⚠
 4. `tests/settings.test.ts`: qué pasa con un valor dañado.
+
+## Un sonido
+
+1. **Un golpe** (algo que pasa una vez): en `src/engine/audio.ts`, combina `burst` (ruido), `thump` (golpe grave) y `ping` (nota). Si viene de un `FlightEvent`, va en `on`.
+2. **Un ambiente** (algo que sigue sonando): su volumen en `Mix` y `mixOf`, de `src/core/sound.ts`, con su prueba; luego un `loop` en `start` y su renglón en `update`, de `audio.ts`. ⚠
+
+Todo lo de ambiente sale por `duck` y los golpes por `hits`, para que cada ajuste de volumen siga sirviendo.
 
 ## Una tecla
 

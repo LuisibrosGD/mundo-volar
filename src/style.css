@@ -16,6 +16,7 @@ h2 { margin: 0 0 24px; font-size: 36px; line-height: 1.1; font-weight: 700; lett
 button { font: inherit; border: 0; cursor: pointer; }
 .main { font-size: 20px; font-weight: 600; padding: 13px 36px; border-radius: 6px; background: var(--fire); color: #1b0a05; }
 .main:hover { background: #ff9365; }
+.main:disabled { background: #ffffff1f; color: var(--soft); cursor: default; }
 nav { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 26px; }
 nav button { padding: 6px 0; background: none; color: var(--soft); font-size: 18px; }
 nav button:hover { color: #fff; }
@@ -52,6 +53,7 @@ dl div { display: grid; grid-template-columns: 92px 1fr; }
 dt { font-weight: 600; }
 dd { margin: 0; color: var(--soft); }
 .fields label { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; color: var(--soft); }
+.fields + .fields { margin-top: 18px; }
 .fields input[type='range'] { width: 150px; accent-color: var(--fire); }
 .fields input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--fire); }
 select { font: inherit; color: var(--ink); background: #2a2546; border: 1px solid #ffffff30; border-radius: 5px; padding: 4px 8px; }

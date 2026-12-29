@@ -10,7 +10,9 @@ import { HEROES, heroOf, type HeroId } from './core/heroes';
 import { makeDetails } from './core/details';
 import { Physics, startPhysics } from './core/physics';
 import { makeProps, makeTrees } from './core/props';
-import { QUALITIES, readSettings, type Settings } from './core/settings';
+import { DEFAULTS, QUALITIES, readSettings, type Settings } from './core/settings';
+import { mixOf, sideOf } from './core/sound';
+import { Pace } from './core/pace';
 import { length, lerp, type Vec } from './core/vec';
 import { Charger } from './core/wave';
 import { floorBelow } from './core/world';
@@ -80,23 +82,37 @@ composer.addPass(new RenderPass(scene, chase.camera));
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
+/** `samples` suaviza las orillas; `shadow` es el tamaño del mapa de sombras, 0 sin ellas. */
+const LEVELS = {
+  alta: { scale: Math.min(devicePixelRatio, 1.5), samples: 4, shadow: 2048, clouds: 620, extras: true },
+  media: { scale: Math.min(devicePixelRatio, 1), samples: 2, shadow: 1024, clouds: 420, extras: true },
+  baja: { scale: 0.7, samples: 2, shadow: 0, clouds: 260, extras: false },
+};
+let pace = new Pace();
+const level = () => (settings.quality === 'auto' ? pace.quality : settings.quality);
 function resize(): void {
-  const scale = { alta: Math.min(devicePixelRatio, 1.5), media: 1, baja: 0.7 }[settings.quality];
-  renderer.setPixelRatio(scale);
+  const q = LEVELS[level()];
+  renderer.setPixelRatio(q.scale);
   renderer.setSize(innerWidth, innerHeight, false);
-  composer.setPixelRatio(scale);
+  for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== q.samples) { t.samples = q.samples; t.dispose(); }
+  composer.setPixelRatio(q.scale);
   composer.setSize(innerWidth, innerHeight);
-  bloom.enabled = settings.quality !== 'baja';
-  moonlight.castShadow = renderer.shadowMap.enabled = settings.quality !== 'baja';
-  clouds.mesh.count = settings.quality === 'baja' ? 260 : 620;
-  mist.mesh.visible = settings.quality !== 'baja';
+  bloom.enabled = mist.mesh.visible = q.extras;
+  moonlight.castShadow = renderer.shadowMap.enabled = q.shadow > 0;
+  // Sin sombras la luna alumbraría hasta el fondo de las calles.
+  moonlight.intensity = q.shadow ? 2.6 : 1.3;
+  if (q.shadow && moonlight.shadow.mapSize.x !== q.shadow) {
+    moonlight.shadow.mapSize.set(q.shadow, q.shadow);
+    moonlight.shadow.map?.dispose();
+    moonlight.shadow.map = null;
+  }
+  clouds.mesh.count = q.clouds;
   chase.camera.aspect = innerWidth / innerHeight;
   chase.camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize);
 resize();
 
-const controls = new Controls(settings), audio = new Audio(settings.volume);
+const controls = new Controls(settings), audio = new Audio(settings.volume, settings.ambient);
 const charger = new Charger();
 const shock = new Shock({ physics, glass, city, trees, sea, clouds, mist, effects, shards, rocks, cracks, audio, blocks });
 scene.add(shock.group);
@@ -111,6 +127,9 @@ let aside = 1;
 let posing = false, around = 0;
 /** Segundos que se sigue dibujando en pausa, mientras la cámara vuelve a su lugar. */
 let stir = 0;
+/** En pausa no se dibuja: tras un cambio de tamaño, el lienzo quedaría en blanco. */
+const redraw = () => { stir = Math.max(stir, 0.2); };
+addEventListener('resize', () => { resize(); redraw(); });
 
 // ---------- Menú ----------
 const menu = $('menu'), note = $('note'), hint = $('hint'), groundHelp = $('ground-help'), helps = [...document.querySelectorAll('.help')].filter((h) => h !== groundHelp);
@@ -127,7 +146,7 @@ function show(view: string): void {
 for (const b of document.querySelectorAll<HTMLElement>('[data-view]')) b.addEventListener('click', () => {
   const from = views.find((v) => !$(v).hidden), to = b.dataset.view!;
   show(to);
-  $(to).querySelector<HTMLElement>(to === 'front' ? `[data-view='${from}']` : to === 'heroes' ? '[aria-pressed=true]' : 'nav button')?.focus({ preventScroll: true });
+  $(to).querySelector<HTMLElement>(to === 'front' ? `[data-view='${from}']` : to === 'heroes' ? '[aria-pressed=true]' : '[data-view="front"]')?.focus({ preventScroll: true });
 });
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !playing) document.querySelector<HTMLElement>('#menu section:not([hidden]) [data-view="front"]')?.click();
@@ -141,6 +160,8 @@ function setPlaying(on: boolean): void {
   menu.hidden = on;
   stir = 0;
   show('front');
+  // Unos cuadros más: al salir de pantalla completa, el lienzo cambia de tamaño y quedaría en blanco.
+  if (!on) stir = 0.2;
   if (on) { started = true; note.textContent = ''; audio.start(); }
   else {
     audio.pause();
@@ -151,9 +172,19 @@ function setPlaying(on: boolean): void {
     $('play').focus();
   }
 }
+/** Pantalla completa. Si el navegador no la permite, el juego sigue en su ventana. */
+async function fill(on: boolean): Promise<void> {
+  try {
+    if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+    else if (!on && document.fullscreenElement) await document.exitFullscreen();
+  } catch { /* no la permitió */ }
+}
 async function play(): Promise<void> {
   if (!started) { controls.input.yaw = menuYaw(); controls.input.pitch = OPENING_PITCH; }
-  try { await renderer.domElement.requestPointerLock(); }
+  try {
+    await renderer.domElement.requestPointerLock();
+    if (settings.full) void fill(true);
+  }
   catch {
     // Tras Esc, Chrome rechaza capturarlo otra vez durante un segundo. Si falla de entrada, no lo permite.
     note.textContent = started
@@ -176,16 +207,47 @@ $('home').addEventListener('click', () => {
 });
 
 function save(): void { try { localStorage.setItem(SAVED, JSON.stringify(settings)); } catch { /* sin permiso para guardar */ } }
-for (const key of ['sense', 'shake', 'wide', 'volume'] as const) {
-  const el = $<HTMLInputElement>(key);
-  el.value = String(settings[key]);
-  el.addEventListener('input', () => { settings[key] = Number(el.value); if (key === 'volume') audio.setVolume(settings.volume); save(); });
+const quality = $<HTMLSelectElement>('quality');
+/** Con calidad automática, dice en cuál va. */
+function showLevel(): void { quality.options[0].textContent = settings.quality === 'auto' ? `Automática (${pace.quality})` : 'Automática'; }
+function showSettings(): void {
+  for (const key of ['sense', 'shake', 'wide', 'volume', 'ambient'] as const) $<HTMLInputElement>(key).value = String(settings[key]);
+  for (const key of ['invert', 'full'] as const) $<HTMLInputElement>(key).checked = settings[key];
+  quality.value = settings.quality;
+  showLevel();
 }
-const invert = $<HTMLInputElement>('invert'), quality = $<HTMLSelectElement>('quality');
-invert.checked = settings.invert;
-invert.addEventListener('change', () => { settings.invert = invert.checked; save(); });
-quality.value = settings.quality;
-quality.addEventListener('change', () => { settings.quality = QUALITIES.find((q) => q === quality.value) ?? 'alta'; resize(); save(); });
+for (const key of ['sense', 'shake', 'wide', 'volume', 'ambient'] as const) {
+  const el = $<HTMLInputElement>(key);
+  el.addEventListener('input', () => {
+    settings[key] = Number(el.value);
+    if (key === 'volume') audio.setVolume(settings.volume);
+    if (key === 'ambient') audio.setAmbient(settings.ambient);
+    save();
+  });
+  if (key === 'volume' || key === 'ambient') el.addEventListener('change', () => audio.sample(key));
+}
+for (const key of ['invert', 'full'] as const) {
+  const el = $<HTMLInputElement>(key);
+  el.addEventListener('change', () => { settings[key] = el.checked; if (key === 'full') void fill(el.checked); save(); });
+}
+function setQuality(q: Settings['quality']): void {
+  settings.quality = q;
+  pace = new Pace();
+  resize();
+  showLevel();
+  redraw();
+}
+quality.addEventListener('change', () => { setQuality(QUALITIES.find((q) => q === quality.value) ?? DEFAULTS.quality); save(); });
+$('normal').addEventListener('click', () => {
+  Object.assign(settings, DEFAULTS, { hero: settings.hero });
+  audio.setVolume(settings.volume);
+  audio.setAmbient(settings.ambient);
+  void fill(settings.full);
+  setQuality(settings.quality);
+  showSettings();
+  save();
+});
+showSettings();
 
 // ---------- Héroes ----------
 const picks = $('picks'), about = $('about'), toast = $('toast');
@@ -286,7 +348,7 @@ function advance(dt: number): void {
     physics.step();
     for (const b of physics.bumps) {
       effects.bump(b);
-      audio.bump(b, Math.hypot(b.pos.x - flight.pos.x, b.pos.y - flight.pos.y, b.pos.z - flight.pos.z));
+      audio.bump(b, Math.hypot(b.pos.x - flight.pos.x, b.pos.y - flight.pos.y, b.pos.z - flight.pos.z), sideOf(flight.pos, controls.input.yaw, b.pos));
     }
   }
 }
@@ -326,7 +388,7 @@ function draw(dt: number): void {
   sea.update(pos.x, pos.z, time);
   moonlight.target.position.set(Math.round(pos.x), Math.round(pos.y), Math.round(pos.z));
   moonlight.position.copy(moonlight.target.position).addScaledVector(lightFrom, 350);
-  audio.update(length(flight.vel), pos.y - floor, dt);
+  audio.update(mixOf(flight, floor, yaw, blocks), dt);
 
   if (playing) helpTime += dt;
   // La ayuda de a pie sale la primera vez que se pisa el suelo, y quita la otra.
@@ -342,8 +404,9 @@ function draw(dt: number): void {
 
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
-  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  const took = Math.max(0, (now - last) / 1000), dt = Math.min(0.1, took);
   last = now;
+  if (playing && settings.quality === 'auto' && pace.frame(took)) { resize(); showLevel(); }
   // En pausa se detiene todo; antes de empezar, el héroe flota ante la luna.
   if (started && !playing) {
     if (stir <= 0) return;
@@ -357,10 +420,15 @@ renderer.setAnimationLoop((now) => {
   draw(dt);
 });
 
+const start = $<HTMLButtonElement>('play');
+start.textContent = 'Volar';
+start.disabled = false;
+start.focus({ preventScroll: true });
+
 if (import.meta.env.DEV) {
   Object.assign(window, {
     dev: {
-      get flight() { return flight; }, controls, chase, renderer, settings, blocks, clouds, mist, sea, sky, bloom, effects, moonlight, figures, physics, pick, get hero() { return hero; }, get who() { return who.id; }, scene, glass, charger, release,
+      get flight() { return flight; }, controls, chase, renderer, settings, blocks, clouds, mist, sea, sky, bloom, effects, moonlight, figures, physics, pick, get hero() { return hero; }, get who() { return who.id; }, scene, glass, charger, release, shock, city, trees, shards, rocks, props, audio, composer,
       /** Juega sin capturar el mouse, para poder probar desde fuera. */
       play: () => setPlaying(true),
       pause: () => setPlaying(false),

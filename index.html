@@ -34,7 +34,7 @@
 <main id="menu">
   <section id="front">
     <h1 id="title">Mundo Volar</h1>
-    <button id="play" class="main">Volar</button>
+    <button id="play" class="main" disabled>Cargando…</button>
     <p id="note" role="status"></p>
     <nav>
       <button id="home" hidden>Volver al malecón</button>
@@ -75,15 +75,32 @@
     <h2 id="settings-title">Ajustes</h2>
     <div class="fields">
       <label>Sensibilidad del mouse <input id="sense" type="range" min="0.3" max="2.5" step="0.05"></label>
+      <label>Invertir arriba y abajo <input id="invert" type="checkbox"></label>
+    </div>
+    <div class="fields">
       <label>Sacudida de cámara <input id="shake" type="range" min="0" max="1" step="0.05"></label>
       <label>Apertura al acelerar <input id="wide" type="range" min="0" max="1" step="0.05"></label>
-      <label>Volumen <input id="volume" type="range" min="0" max="1" step="0.01"></label>
-      <label>Invertir arriba y abajo <input id="invert" type="checkbox"></label>
-      <label>Calidad <select id="quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label>
     </div>
-    <nav><button data-view="front">Volver</button></nav>
+    <div class="fields">
+      <label>Volumen <input id="volume" type="range" min="0" max="1" step="0.01"></label>
+      <label>Viento y ambiente <input id="ambient" type="range" min="0" max="1" step="0.01"></label>
+    </div>
+    <div class="fields">
+      <label>Calidad <select id="quality"><option value="auto">Automática</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label>
+      <label>Pantalla completa <input id="full" type="checkbox"></label>
+    </div>
+    <nav><button id="normal">Valores normales</button><button data-view="front">Volver</button></nav>
   </section>
 </main>
+<script>
+// Si algo falla antes de que el juego esté listo, lo dice en vez de quedarse cargando.
+for (const type of ['error', 'unhandledrejection']) addEventListener(type, () => {
+  const play = document.getElementById('play');
+  if (!play.disabled) return;
+  play.hidden = true;
+  document.getElementById('note').textContent = 'No se pudo abrir el juego. Necesita Chrome o Edge con la aceleración por hardware activada.';
+});
+</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -111,11 +111,11 @@ Ciudad **al anochecer (P)**: cielo violeta, luna enorme, ventanas encendidas y n
 
 ## Sonido
 
-Viento que sube de tono y volumen con la velocidad, estampido, onda distinta por héroe, tela de la capa, mar y ciudad lejana. Generados por código o grabaciones CC0. Sin música en la primera versión **(P)**.
+Viento que sube de tono y volumen con la velocidad, estampido, onda distinta por héroe, tela de la capa, mar y ciudad lejana. También la fuente al acercarse, el aire que rebota en las paredes del lado en que están y eco entre edificios. Todo generado por código. Sin música.
 
 ## Pantallas
 
-Sin menú largo: abre con el héroe flotando ante la luna y "clic para volar". En juego no hay marcadores, solo una ayuda de teclas que desaparece. Pausa con ajustes: sensibilidad, invertir eje vertical, sacudida, apertura de cámara, calidad y volumen. Los ajustes y el último héroe se guardan en el navegador.
+Sin menú largo: abre con el héroe flotando ante la luna y "clic para volar". En juego no hay marcadores, solo una ayuda de teclas que desaparece. Pausa con ajustes: sensibilidad, invertir eje vertical, sacudida, apertura de cámara, volumen general, volumen del viento y ambiente, calidad (automática, alta, media o baja) y pantalla completa. Un botón regresa todo a lo normal. Los ajustes y el último héroe se guardan en el navegador.
 
 ## Técnica (P)
 

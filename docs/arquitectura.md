@@ -40,6 +40,8 @@ teclado y mouse ──> engine/input ──> main.ts ──> core (reglas) ─�
 | `details.ts` | Lo que solo se ve: pretiles, toldos, letreros, barandal y rocas |
 | `props.ts` | Dónde va cada objeto suelto y cada árbol |
 | `glass.ts` | Qué ventanas están rotas |
+| `sound.ts` | Qué tan fuerte se oye cada cosa según el lugar y la velocidad |
+| `pace.ts` | Cuándo bajar la calidad automática |
 | `camera.ts`, `settings.ts` | Apertura y distancia de la cámara; ajustes guardados |
 
 ## Un cuadro del juego
@@ -76,13 +78,23 @@ Cada ventana es una celda de una tabla de 1024 por 512. `glass.ts` la marca al r
 - `PANE` (`blocks.ts`) es la única medida de una ventana, y los edificios miden siempre ventanas completas.
 - La cuenta para encontrar una ventana está dos veces, en `glass.ts` y en `WINDOWS` de `city.ts`. **Si cambia una, cambia la otra.**
 
+## Sonido
+
+`mixOf`, en `core/sound.ts`, decide cuánto se oye cada cosa; `engine/audio.ts` solo la hace sonar.
+
+- **Dos salidas:** `air`, lo que siempre está (viento, capa, ciudad, mar, fuente), con su propio ajuste; y `hits`, los golpes y las ondas. Solo `hits` hace eco, y solo entre edificios.
+- Un golpe grande baja el ambiente un momento (`hush`), para que se sienta más fuerte.
+- Al final hay un compresor y un tope redondeado: muchos golpes juntos no truenan.
+
 ## Rendimiento
 
-Meta: 60 cuadros por segundo a 1080p, es decir, menos de 16.7 ms por cuadro. En una RTX 4060 con i5-12400F, un cuadro tarda unos 6 ms en promedio, y al soltar una onda algún cuadro suelto llega a 20 ms.
+Meta: 60 cuadros por segundo a 1080p, es decir, menos de 16.7 ms por cuadro. En una RTX 4060 con i5-12400F, un cuadro tarda unos 5 ms en promedio y el peor medido, desde el primer segundo, queda por debajo de 16.7.
 
 - Lo repetido se dibuja en grupo con `InstancedMesh`, no pieza por pieza.
 - Los objetos sueltos duermen hasta que algo los toca.
-- Las calidades alta, media y baja se aplican en `resize`, en `main.ts`.
+- Las calidades están en la tabla `LEVELS`, de `main.ts`, y se aplican en `resize`. Baja cuesta cerca de la mitad que alta.
+- La calidad automática empieza en alta y baja un paso si el juego pasa unos segundos por debajo de 48 cuadros por segundo. No vuelve a subir sola; al elegirla de nuevo empieza otra vez en alta.
+- Todo efecto nuevo debe dibujarse una vez al arrancar, aunque sea sin brillo: si no, la tarjeta gráfica lo prepara la primera vez que se usa y da un tirón.
 - Los tres héroes se dibujan una vez al inicio para que cambiar de uno a otro no dé un tirón.
 
 ## Límites al crecer

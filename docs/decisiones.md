@@ -45,3 +45,8 @@ Por qué el juego está hecho así. Antes de cambiar una de estas cosas, lee qu�
 ## 9. Sin enemigos, marcadores ni daño
 
 - **Por qué:** la meta es que volar sea divertido por sí solo. El héroe no muere y todo se repara con R.
+
+## 10. La calidad automática solo baja
+
+- **Por qué:** si también subiera, iría y vendría a cada rato, y cada cambio da un tirón.
+- **Costo:** si la PC estaba ocupada con otra cosa, hay que elegirla de nuevo para volver a alta.

@@ -25,6 +25,17 @@ export function contact(p: Vec, r: number, b: Box): Contact | null {
   return { n, depth: d + r };
 }
 
+/** La caja más cercana: a qué distancia y en qué punto. */
+export function nearest(p: Vec, boxes: readonly Box[]): { distance: number; at: Vec } {
+  let best = Infinity, at = p;
+  for (const b of boxes) {
+    const q = { x: clamp(p.x, b.min.x, b.max.x), y: clamp(p.y, b.min.y, b.max.y), z: clamp(p.z, b.min.z, b.max.z) };
+    const d = (p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z - q.z) ** 2;
+    if (d < best) { best = d; at = q; }
+  }
+  return { distance: Math.sqrt(best), at };
+}
+
 /** Altura de lo primero que hay debajo; si no hay nada, el mar. */
 export function floorBelow(p: Vec, boxes: readonly Box[]): number {
   let top = SEA;

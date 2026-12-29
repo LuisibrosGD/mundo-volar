@@ -46,6 +46,8 @@ El juego abre en http://localhost:5174. El puerto es fijo: si está ocupado, Vit
 | `glass.test.ts` | Qué ventanas se rompen |
 | `blocks.test.ts` | Trazo de la ciudad: nada flota, se encima ni tapa las avenidas |
 | `city.test.ts` | 90 recorridos al azar sin atorarse ni quedar dentro de algo |
+| `sound.test.ts` | Qué se oye en cada lugar y de qué lado |
+| `pace.test.ts` | Cuándo baja la calidad automática |
 | `world.test.ts`, `camera.test.ts`, `settings.test.ts` | Geometría, cámara y ajustes guardados |
 
-El dibujo, el sonido y cómo se siente el juego no tienen prueba automática: hay que verlos.
+El dibujo, el timbre de los sonidos y cómo se siente el juego no tienen prueba automática: hay que verlos y oírlos.

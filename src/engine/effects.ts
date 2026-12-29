@@ -165,7 +165,8 @@ export class Effects {
         vertexShader: `varying float vR; void main() { vR = length(position.xy); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `uniform float uAlpha; uniform vec3 uTint; varying float vR; void main() { float a = smoothstep(0.62, 0.93, vR) * smoothstep(1.0, 0.97, vR); gl_FragColor = vec4(uTint * a * uAlpha, 1.0); }`,
       }));
-      mesh.visible = false;
+      mesh.visible = i === 0;
+      mesh.frustumCulled = false;
       mesh.renderOrder = 4;
       this.group.add(mesh);
       this.rings.push({ mesh, born: -100, life: 1, from: 1, to: 2, power: 1, vel: new THREE.Vector3() });
@@ -337,17 +338,19 @@ export class Effects {
       this.dirty = false;
     }
 
+    // Al arrancar se dibujan sin brillo, para que la primera vez que hagan falta no haya un tirón.
+    const warm = this.time < 0.3;
     for (const r of this.rings) {
       if (!r.mesh.visible) continue;
       const k = (this.time - r.born) / r.life;
-      if (k >= 1) { r.mesh.visible = false; continue; }
+      if (k >= 1) { r.mesh.visible = warm; continue; }
       r.mesh.position.addScaledVector(r.vel, dt);
       r.mesh.scale.setScalar(r.from + (r.to - r.from) * (1 - Math.pow(1 - k, 2.4)));
       (r.mesh.material as THREE.ShaderMaterial).uniforms.uAlpha.value = (1 - k) * (1 - k) * r.power;
     }
 
     const over = clamp((speed - FLIGHT.boom + 12) / 35);
-    this.cone.visible = over > 0.01;
+    this.cone.visible = over > 0.01 || warm;
     if (this.cone.visible) {
       this.coneAlpha.value = over * (0.3 + Math.random() * 0.08);
       const dir = new THREE.Vector3(f.vel.x, f.vel.y, f.vel.z).normalize();
@@ -361,7 +364,7 @@ export class Effects {
       hero.tip(t.tip, tip);
       t.points.unshift(tip.clone());
       if (t.points.length > TRAIL) t.points.pop();
-      t.mesh.visible = show > 0.01;
+      t.mesh.visible = show > 0.01 || warm;
       (t.mesh.material as THREE.ShaderMaterial).uniforms.uAlpha.value = show * 0.5;
       if (!t.mesh.visible) continue;
       const a = t.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
