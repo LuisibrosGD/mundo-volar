@@ -52,7 +52,7 @@ Estados: **en suelo** (caminar y correr), **flotar**, **volar**, **picada** y **
 | Q | Bajar; mantenida a buena altura, picada |
 | Shift | Acelerar al máximo |
 | Clic (mantener y soltar) | Cargar y soltar la onda |
-| 1, 2, 3 | Eclipse, Espectro, Obsidiana |
+| 1, 2, 3 | Eclipse, Espectro, Obsidiana; en vuelo y en la pantalla de elegir héroe |
 | R | Reiniciar los objetos del barrio |
 | Esc | Pausa y ajustes |
 

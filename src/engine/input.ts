@@ -11,6 +11,8 @@ const KEYS: Record<string, Key> = {
 export class Controls {
   readonly input: Input = { ...NO_INPUT };
   active = false;
+  /** En la pantalla de elegir héroe: ahí solo funcionan 1, 2 y 3. */
+  picking = false;
   private pressed = false;
   private tapped = false;
   /** Teclas por leer. Un toque más corto que un paso del juego, o dos muy seguidos, también cuentan. */
@@ -25,7 +27,7 @@ export class Controls {
     addEventListener('keydown', (e) => {
       if (e.code === 'KeyR' && this.active && !e.repeat && !e.ctrlKey && !e.metaKey) { this.onReset(); return; }
       const pick = /^(?:Digit|Numpad)([123])$/.exec(e.code);
-      if (pick && this.active && !e.repeat) { this.onPick(Number(pick[1]) - 1); return; }
+      if (pick && (this.active || this.picking) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { this.onPick(Number(pick[1]) - 1); return; }
       const key = KEYS[e.code];
       if (!key || !this.active) return;
       e.preventDefault();

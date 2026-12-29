@@ -138,7 +138,7 @@ const views = ['front', 'heroes', 'controls', 'settings'];
 function show(view: string): void {
   for (const v of views) $(v).hidden = v !== view;
   menu.classList.toggle('reading', view !== 'front' && view !== 'heroes');
-  posing = view === 'heroes';
+  posing = controls.picking = view === 'heroes';
   if (posing) stir = Infinity;
   else if (stir > 0) stir = 1.5;
 }
@@ -279,7 +279,11 @@ for (const [i, h] of HEROES.entries()) {
   b.addEventListener('click', () => pick(h.id));
   picks.append(b);
 }
-controls.onPick = (n) => pick(HEROES[n].id);
+controls.onPick = (n) => {
+  pick(HEROES[n].id);
+  // En el menú, el recuadro de selección sigue al elegido.
+  if (posing) (picks.children[n] as HTMLElement).focus({ preventScroll: true });
+};
 showHero();
 
 // ---------- Juego ----------
