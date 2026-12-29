@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { toSegment } from './beam';
 import { FLOAT, HALF_SIZE, type Prop, type PropKind } from './props';
 import { add, clamp, length, norm, scale, type Vec } from './vec';
 import { kickAt, type Wave } from './wave';
@@ -20,8 +21,10 @@ export interface Item {
   /** Se hundió: no se dibuja ni se calcula. */
   gone: boolean;
   wet: boolean; rest: number;
+  /** Segundos que le quedan como proyectil: al pegar, rompe lo que haya alrededor. */
+  hot: number;
 }
-export interface Bump { type: 'bump' | 'splash'; pos: Vec; strength: number; kind: PropKind }
+export interface Bump { type: 'bump' | 'splash'; pos: Vec; strength: number; kind: PropKind; hard?: boolean }
 
 /** Qué tan fácil sale volando cada cosa. */
 const EASE: Record<PropKind, number> = { car: 0.8, post: 0.75, bench: 1.1, crate: 1.25, boat: 0.75 };
@@ -61,7 +64,7 @@ export class Physics {
       } else shape(RAPIER.ColliderDesc.cuboid(h.x, h.y, h.z).setDensity(prop.kind === 'car' ? 0.6 : 0.4));
       const item: Item = {
         prop, body, home: { ...prop.pos }, homeTurn: turn, pos: { ...prop.pos }, turn, lastPos: { ...prop.pos }, lastTurn: turn,
-        vel: { x: 0, y: 0, z: 0 }, loose: false, gone: false, wet: false, rest: 0,
+        vel: { x: 0, y: 0, z: 0 }, loose: false, gone: false, wet: false, rest: 0, hot: 0,
       };
       this.byHandle.set(body.handle, item);
       return item;
@@ -90,7 +93,10 @@ export class Physics {
       const jolt = length(add(v, i.vel, -1));
       i.vel = { x: v.x, y: v.y, z: v.z };
       if (length(add(i.pos, i.home, -1)) > 0.12) i.loose = true;
-      if (jolt > 5) this.bumps.push({ type: 'bump', pos: i.pos, strength: clamp(jolt / 40), kind: i.prop.kind });
+      i.hot = Math.max(0, i.hot - 1 / 60);
+      const hard = i.hot > 0 && jolt > 12;
+      if (hard) i.hot = 0;
+      if (jolt > 5) this.bumps.push({ type: 'bump', pos: i.pos, strength: clamp(jolt / 40), kind: i.prop.kind, hard });
       if (i.pos.y - HALF_SIZE[i.prop.kind].y * 0.5 < SEA) this.swim(i);
     }
   }
@@ -115,9 +121,9 @@ export class Physics {
     if (length(v) < 0.4 && length(turn) < 0.15 && up.y > 0.98 && Math.abs(i.pos.y - SEA - FLOAT) < 0.2) i.body.sleep();
   }
 
-  private launch(i: Item, v: Vec, turn: Vec): void {
+  private launch(i: Item, v: Vec, turn: Vec, top = TOP): void {
     const fast = length(v);
-    const to = fast > TOP ? scale(v, TOP / fast) : v;
+    const to = fast > top ? scale(v, top / fast) : v;
     i.body.setLinvel(to, true);
     i.body.setAngvel(turn, true);
     i.vel = to;
@@ -153,6 +159,35 @@ export class Physics {
       const tumble = length(i.vel) < 1 ? spin(6) : i.body.angvel();
       this.launch(i, add(scale(i.vel, 0.8), want, 0.2), tumble);
     }
+  }
+
+  /** El rayo empuja sin parar lo que toca entre `a` y `b`. Devuelve cuántas cosas fueron. */
+  blow(a: Vec, b: Vec, dir: Vec, width: number, push: number, dt: number): number {
+    // Un poco hacia arriba: si no, lo que está en el piso solo se arrastraría.
+    const way = norm({ x: dir.x, y: Math.max(dir.y, 0) + 0.32, z: dir.z });
+    let n = 0;
+    for (const i of this.items) {
+      if (i.gone || toSegment(i.pos, a, b) > REACH[i.prop.kind] + width) continue;
+      const w = i.body.angvel(), turn = length(w) < 1 ? spin(9) : { x: w.x, y: w.y, z: w.z };
+      this.launch(i, add(i.vel, way, push * EASE[i.prop.kind] * dt), turn);
+      n++;
+    }
+    return n;
+  }
+
+  /** Sostiene algo en el aire y lo acerca a `spot`. `rate` es el paso del mundo: lento, tiene que ir más rápido para seguir al héroe. */
+  carry(i: Item, spot: Vec, vel: Vec, rate: number): void {
+    const to = add(spot, i.pos, -1), d = length(to), w = i.body.angvel();
+    i.rest = 0.3;
+    i.hot = 0;
+    this.launch(i, scale(add(vel, norm(to), Math.min(70, d * 7)), 1 / rate), length(w) < 0.6 ? spin(2.5) : scale(w, 0.985), 420);
+  }
+  /** Lo lanza como proyectil. */
+  hurl(i: Item, v: Vec): void {
+    i.rest = 0.5;
+    i.hot = 3;
+    i.body.enableCcd(true);
+    this.launch(i, v, spin(12), 340);
   }
 
   /** Se lleva lo que toca el héroe al ir de `a` a `b`. */
@@ -192,7 +227,7 @@ export class Physics {
       i.turn = i.lastTurn = homeTurn;
       i.vel = { x: 0, y: 0, z: 0 };
       i.loose = i.gone = i.wet = false;
-      i.rest = 0;
+      i.rest = i.hot = 0;
     }
     for (const i of this.items) if (!i.body.isSleeping()) i.body.sleep();
     this.bumps = [];

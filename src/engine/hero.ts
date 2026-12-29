@@ -50,6 +50,10 @@ export class HeroFigure {
   bank = 0;
   /** Segundos que faltan del gesto de soltar la onda. */
   burst = 0;
+  /** Hacia dónde apunta el rayo; null si no lo usa. */
+  aim: { yaw: number; pitch: number } | null = null;
+  private aiming = 0;
+  private aimPitch = 0;
   private readonly body = new THREE.Group();
   private readonly torso: THREE.Object3D;
   private readonly head: THREE.Object3D;
@@ -102,6 +106,12 @@ export class HeroFigure {
     return this.limbs[which].joint.localToWorld(out.set(0, -0.4, 0));
   }
 
+  /** De dónde sale el rayo: una mano, o entre las dos. */
+  muzzle(out: THREE.Vector3): THREE.Vector3 {
+    this.tip('armR', out);
+    return this.look.beam === 'both' ? out.lerp(this.tip('armL', new THREE.Vector3()), 0.5) : out;
+  }
+
   reset(): void { this.fresh = true; }
 
   /** Toma la postura del héroe anterior, para que el cambio no dé un salto. */
@@ -123,12 +133,14 @@ export class HeroFigure {
     // Hacia dónde apunta: despacio, a donde miras; rápido, a donde vas.
     const walking = f.mode === 'ground', foot = walking || f.mode === 'jump';
     const goes = foot ? flat > 1 : f.mode !== 'hover' && speed > 14 && !f.braking;
-    const wantYaw = goes && flat > 1 ? Math.atan2(-f.vel.x, -f.vel.z) : f.stun > 0 ? this.yaw : input.yaw;
+    if (this.aim) this.aimPitch = this.aim.pitch;
+    this.aiming += (+(this.aim !== null) - this.aiming) * ease(this.aim ? 26 : 9);
+    const wantYaw = this.aim && f.stun <= 0 ? this.aim.yaw : goes && flat > 1 ? Math.atan2(-f.vel.x, -f.vel.z) : f.stun > 0 ? this.yaw : input.yaw;
     const wantPitch = goes && !foot ? Math.asin(clamp(f.vel.y / speed, -0.99, 0.99)) : 0;
     const turn = wrap(wantYaw - this.yaw);
     if (this.fresh && !this.taken) { this.yaw = wantYaw; this.pitch = 0; this.bank = 0; }
     this.yaw += turn * ease(12);
-    this.pitch += (wantPitch - this.pitch) * ease(12);
+    this.pitch += (wantPitch - this.pitch) * ease(f.ram > 0 ? 40 : 12);
     const lean = foot ? clamp(turn * 1.6 * (flat / 70), -0.4, 0.4) : clamp(turn * 3.2 + (+input.left - +input.right) * 0.45, -1.15, 1.15);
     this.bank += (lean - this.bank) * ease(6);
 
@@ -147,7 +159,7 @@ export class HeroFigure {
       want = mixPose(want, this.poses.slam, smooth((-f.vel.y - 40) / 30));
     }
     else if (f.braking) want = this.poses.brake;
-    else if (f.mode === 'dive') want = this.poses.max;
+    else if (f.mode === 'dive' || f.ram > 0) want = this.poses.max;
     else {
       want = mixPose(this.poses.hover, this.poses.fly, f.mode === 'fly' ? smooth((speed - 8) / 26) : 0);
       want = mixPose(want, this.poses.max, smooth((speed - 95) / 90));
@@ -159,7 +171,7 @@ export class HeroFigure {
       const all = walking ? 0 : k * (1 - smooth(speed / 45)), mixed = mixPose(want, act, all);
       want = { ...mixed, torso: want.torso + (act.torso - want.torso) * k, armR: mixLimb(want.armR, act.armR, k), armL: mixLimb(want.armL, act.armL, k) };
     }
-    this.pose = this.fresh && !this.taken ? want : mixPose(this.pose, want, ease(f.kneel > 0.5 || f.lift > 0 || f.stun > 0.4 || this.burst > 0.3 ? 28 : 9));
+    this.pose = this.fresh && !this.taken ? want : mixPose(this.pose, want, ease(f.ram > 0 || f.kneel > 0.5 || f.lift > 0 || f.stun > 0.4 || this.burst > 0.3 ? 28 : 9));
     const p = this.pose, still = 1 - smooth(speed / 30), breath = Math.sin(time * 1.7) * still;
 
     this.body.rotation.set(this.pitch, this.yaw, this.bank, 'YXZ');
@@ -172,8 +184,18 @@ export class HeroFigure {
       root.rotation.set(x + breath * 0.04, 0, side * (z + (key[0] === 'a' ? breath * 0.03 : 0)));
       joint.rotation.x = bend;
     }
+    if (this.aiming > 0.01) {
+      // El brazo compensa la inclinación del cuerpo, para que siempre señale al blanco.
+      const reach = Math.PI / 2 + this.aimPitch - (this.pitch + p.pitch + this.torso.rotation.x);
+      for (const key of this.look.beam === 'both' ? (['armR', 'armL'] as const) : (['armR'] as const)) {
+        const { root, joint, side } = this.limbs[key];
+        root.rotation.x += (reach - root.rotation.x) * this.aiming;
+        root.rotation.z += (side * (this.look.beam === 'both' ? -0.16 : -0.03) - root.rotation.z) * this.aiming;
+        joint.rotation.x *= 1 - this.aiming;
+      }
+    }
     // El brillo dice cuánta fuerza llevas.
-    this.glow.emissiveIntensity = 1.3 + smooth(speed / FLIGHT.max) * 9 + charge * charge * 14 + spring * 7 + this.burst * 20 + (speed > FLIGHT.boom ? Math.sin(time * 40) * 0.8 : 0);
+    this.glow.emissiveIntensity = 1.3 + smooth(speed / FLIGHT.max) * 9 + charge * charge * 14 + spring * 7 + this.burst * 20 + this.aiming * 1.2 + (speed > FLIGHT.boom ? Math.sin(time * 40) * 0.8 : 0);
 
     this.group.updateMatrixWorld(true);
     const local = this.torso.matrixWorld.clone();

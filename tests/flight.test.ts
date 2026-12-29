@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { FLIGHT, newFlight, NO_INPUT, RADIUS, springOf, step, type Flight, type FlightEvent, type Input } from '../src/core/flight';
+import { canRam, FLIGHT, newFlight, NO_INPUT, RADIUS, RAM, springOf, startRam, step, type Flight, type FlightEvent, type Input } from '../src/core/flight';
 import { HEROES } from '../src/core/heroes';
 import { contact, type Box } from '../src/core/world';
 import { length } from '../src/core/vec';
@@ -378,5 +378,66 @@ describe('héroes', () => {
     expect(length(f.vel)).toBeGreaterThan(284);
     run(f, fast, 2, [land], OBSIDIANA);
     expect(length(f.vel)).toBeCloseTo(212.5, 0);
+  });
+});
+
+describe('embestida', () => {
+  const wall: Box = { min: { x: -50, y: 2, z: -90 }, max: { x: 50, y: 900, z: -60 } };
+  const ahead = { x: 0, y: 0, z: -1 };
+  test('recorre cerca de 100 m en línea recta y sigue volando, sin aturdirse', () => {
+    const f = air();
+    startRam(f, ahead);
+    expect(types(run(f, {}, RAM.time + 1 / 60))).not.toContain('boom');
+    expect(-f.pos.z).toBeGreaterThan(80);
+    expect(-f.pos.z).toBeLessThan(120);
+    expect(length(f.vel)).toBeLessThanOrEqual(RAM.after);
+    expect(f.stun).toBe(0);
+  });
+  test('contra una pared pega una vez, no la atraviesa y no lo aturde', () => {
+    for (const hero of HEROES) {
+      const f = air();
+      startRam(f, ahead);
+      expect(types(run(f, {}, 0.6, [land, wall], hero))).toEqual(['ram']);
+      expect(f.pos.z).toBeGreaterThan(-60);
+      expect(f.stun).toBe(0);
+    }
+  });
+  test('de refilón resbala y sigue', () => {
+    const f = air();
+    startRam(f, { x: -1, y: 0, z: -0.15 });
+    f.pos.z = -58;
+    expect(types(run(f, {}, 0.3, [land, wall]))).not.toContain('ram');
+    expect(f.pos.x).toBeLessThan(-40);
+  });
+  test('desde el suelo arranca, y hacia abajo golpea el piso y queda en pie', () => {
+    const f = air(FLOOR);
+    run(f, {}, 0.5);
+    expect(f.mode).toBe('ground');
+    startRam(f, { x: 0, y: 0.1, z: -1 });
+    run(f, {}, 0.2);
+    expect(f.mode).toBe('fly');
+    const g = air(60);
+    startRam(g, { x: 0, y: -1, z: -0.2 });
+    expect(types(run(g, {}, 0.4))).toEqual(['ram']);
+    expect(g.mode).toBe('ground');
+  });
+  test('a pie sale al ras aunque mire hacia abajo, y al terminar frena de a poco', () => {
+    const f = air(FLOOR);
+    run(f, {}, 0.5);
+    startRam(f, { x: 0, y: -0.6, z: -0.8 });
+    expect(types(run(f, {}, RAM.time + 0.1))).not.toContain('ram');
+    expect(-f.pos.z).toBeGreaterThan(80);
+    expect(f.mode).toBe('ground');
+    expect(length(f.vel)).toBeGreaterThan(30);
+    run(f, {}, 2);
+    expect(Math.hypot(f.vel.x, f.vel.z)).toBeLessThan(0.1);
+  });
+  test('hay que esperar un momento entre una y otra', () => {
+    const f = air();
+    startRam(f, ahead);
+    run(f, {}, RAM.time + RAM.wait - 0.1);
+    expect(canRam(f)).toBe(false);
+    run(f, {}, 0.2);
+    expect(canRam(f)).toBe(true);
   });
 });

@@ -23,7 +23,9 @@ Para jugar sin internet, descarga [`Mundo Volar.html`](Mundo%20Volar.html) y áb
 | Shift | Correr o acelerar al máximo |
 | Q | Bajar; mantenida a buena altura, picada |
 | C | Dejar de volar y caer: mientras más alto, más fuerte el golpe |
-| Clic (mantener y soltar) | Cargar y soltar la onda |
+| Clic | Usar el poder. Onda y telequinesis: mantener y soltar. Rayo: mantener. Embestida y tiempo lento: un clic |
+| Clic derecho (mantener) | Ver a otro lado sin cambiar el rumbo |
+| E (mantener) | Detener el mundo y elegir poder con el mouse |
 | 1, 2, 3 | Cambiar de héroe |
 | R | Reparar el barrio |
 | Esc | Pausa |
@@ -33,6 +35,14 @@ Para jugar sin internet, descarga [`Mundo Volar.html`](Mundo%20Volar.html) y áb
 - **Eclipse:** equilibrado. Su onda es una corona solar que lo barre todo.
 - **Espectro:** el más rápido y ágil. Su onda atrae las cosas y luego las expulsa.
 - **Obsidiana:** lento y brutal. Su onda agrieta el suelo y lanza rocas.
+
+Con E se elige entre cinco poderes, que cada héroe usa a su estilo:
+
+- **Onda:** empuja todo alrededor; más fuerte cuanto más rápido vienes.
+- **Rayo:** rompe ventanas y empuja lo que toca.
+- **Telequinesis:** levanta autos, postes y bancas, los lleva flotando y los lanza.
+- **Embestida:** sale disparado en línea recta y rompe lo que roza.
+- **Tiempo lento:** el mundo se frena, tú no. Los demás poderes se pueden usar mientras dura.
 
 ![Obsidiana agrieta la plaza al caer](docs/img/onda.jpg)
 
@@ -56,10 +66,10 @@ Hecho con TypeScript, Three.js, Rapier, Vite y Vitest. La ciudad, los efectos y 
 |---|---|
 | [docs/diseno.md](docs/diseno.md) | Qué es el juego, sus reglas y sus metas |
 | [docs/arquitectura.md](docs/arquitectura.md) | Cómo está organizado por dentro y cuáles son sus límites |
-| [docs/ampliar.md](docs/ampliar.md) | Pasos para agregar un héroe, onda, objeto, edificio, ajuste o tecla |
+| [docs/ampliar.md](docs/ampliar.md) | Pasos para agregar un héroe, poder, onda, objeto, edificio, ajuste o tecla |
 | [docs/decisiones.md](docs/decisiones.md) | Por qué se eligió cada cosa y qué se descartó |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Cómo hacer un cambio y revisarlo |
-| Planes de las etapas [1](docs/plan-1-vuelo.md), [2](docs/plan-2-onda.md), [3](docs/plan-3-heroes.md), [4](docs/plan-4-barrio.md) y [5](docs/plan-5-sonido.md) | Historia de la construcción |
+| Planes de las etapas [1](docs/plan-1-vuelo.md), [2](docs/plan-2-onda.md), [3](docs/plan-3-heroes.md), [4](docs/plan-4-barrio.md), [5](docs/plan-5-sonido.md) y [6](docs/plan-6-poderes.md) | Historia de la construcción |
 
 ## Estado
 
@@ -68,3 +78,4 @@ Hecho con TypeScript, Three.js, Rapier, Vite y Vitest. La ciudad, los efectos y 
 - [x] Etapa 3: los tres héroes
 - [x] Etapa 4: barrio
 - [x] Etapa 5: sonido, ajustes y rendimiento
+- [x] Etapa 6: aro de poderes, rayo, telequinesis, embestida y tiempo lento

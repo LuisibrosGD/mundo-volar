@@ -4,7 +4,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { makeBlocks, START } from './core/blocks';
-import { FLIGHT, newFlight, NO_INPUT, springOf, step } from './core/flight';
+import { canRam, FLIGHT, newFlight, NO_INPUT, springOf, startRam, step } from './core/flight';
 import { Glass } from './core/glass';
 import { HEROES, heroOf, type HeroId } from './core/heroes';
 import { makeDetails } from './core/details';
@@ -13,18 +13,24 @@ import { makeProps, makeTrees } from './core/props';
 import { DEFAULTS, QUALITIES, readSettings, type Settings } from './core/settings';
 import { mixOf, sideOf } from './core/sound';
 import { Pace } from './core/pace';
-import { length, lerp, type Vec } from './core/vec';
+import { POWERS, Press } from './core/powers';
+import { Tempo } from './core/tempo';
+import { add, length, lerp, lookDir, type Vec } from './core/vec';
 import { Charger } from './core/wave';
 import { floorBelow } from './core/world';
 import { Audio } from './engine/audio';
+import { Beam } from './engine/beam';
 import { ChaseCamera } from './engine/camera';
 import { Cracks } from './engine/cracks';
 import { Effects } from './engine/effects';
+import { Grip } from './engine/grip';
 import { HeroFigure } from './engine/hero';
 import { Controls } from './engine/input';
+import { RamShell } from './engine/ram';
 import { Rocks } from './engine/rocks';
 import { Shards } from './engine/shards';
 import { Shock } from './engine/shock';
+import { Veil } from './engine/veil';
 import { LOOKS } from './heroes/looks';
 import { drawControls } from './keyboard';
 import { makeCity } from './world/city';
@@ -34,6 +40,7 @@ import { PropsView } from './world/props';
 import { Sea } from './world/sea';
 import { HAZE, makeClouds, makeMist, makeMountains, makeSky, makeSkyline, MOON } from './world/sky';
 import { Trees } from './world/trees';
+import { Wheel } from './wheel';
 import './style.css';
 
 const STEP = 1 / 60, SAVED = 'mundo-volar';
@@ -80,6 +87,8 @@ const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, 
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.55, 0.95);
 composer.addPass(new RenderPass(scene, chase.camera));
 composer.addPass(bloom);
+const veil = new Veil();
+composer.addPass(veil.pass);
 composer.addPass(new OutputPass());
 
 /** `samples` suaviza las orillas; `shadow` es el tamaño del mapa de sombras, 0 sin ellas. */
@@ -116,11 +125,24 @@ const controls = new Controls(settings), audio = new Audio(settings.volume, sett
 const charger = new Charger();
 const shock = new Shock({ physics, glass, city, trees, sea, clouds, mist, effects, shards, rocks, cracks, audio, blocks });
 scene.add(shock.group);
+const beam = new Beam({ physics, glass, city, trees, sea, effects, shards, audio, blocks });
+const grip = new Grip({ physics, effects, audio, blocks }), shell = new RamShell(), tempo = new Tempo(), press = new Press();
+scene.add(beam.group, grip.group, shell.mesh);
+function dress(): void {
+  for (const p of [beam, grip, shell]) p.wear(LOOKS[who.id], who);
+  veil.wear(LOOKS[who.id].ring);
+}
+dress();
+/** De la cámara al héroe, en el último cuadro: con eso se apunta entre un cuadro y otro. */
+let eye: Vec = { x: 0, y: 1, z: 0 };
+const hand = new THREE.Vector3();
 /** Donde espera al abrir el juego: en lo alto, con la luna al frente. De ahí mismo arranca. */
 const OPENING: Vec = { x: -30, y: 170, z: 400 }, OPENING_PITCH = -0.1;
 const HELP_TURN = 10;
 let flight = newFlight(OPENING), before: Vec = { ...OPENING };
 let playing = false, started = false, owed = 0, time = 0, helpTime = 0, groundTime = 0;
+/** El reloj del mundo y lo que le falta avanzar a la física: con el tiempo lento van más despacio que el héroe. */
+let worldTime = 0, worldOwed = 0, beat = 0;
 /** 1 en el inicio: corre la imagen para que el héroe no quede detrás del título. */
 let aside = 1;
 /** En la vista de héroes la cámara le da la vuelta, para verlo de frente. */
@@ -129,7 +151,7 @@ let posing = false, around = 0;
 let stir = 0;
 /** En pausa no se dibuja: tras un cambio de tamaño, el lienzo quedaría en blanco. */
 const redraw = () => { stir = Math.max(stir, 0.2); };
-addEventListener('resize', () => { resize(); redraw(); });
+addEventListener('resize', () => { resize(); redraw(); stale = true; });
 
 // ---------- Menú ----------
 const menu = $('menu'), note = $('note'), hint = $('hint'), groundHelp = $('ground-help'), helps = [...document.querySelectorAll('.help')].filter((h) => h !== groundHelp);
@@ -150,7 +172,14 @@ for (const b of document.querySelectorAll<HTMLElement>('[data-view]')) b.addEven
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !playing) document.querySelector<HTMLElement>('#menu section:not([hidden]) [data-view="front"]')?.click();
 });
+const wheel = new Wheel($('wheel'));
+/** El aro tapó el mundo y la ventana cambió de tamaño: hay que dibujarlo otra vez. */
+let stale = false;
 function setPlaying(on: boolean): void {
+  wheel.close();
+  beam.cancel();
+  // Al volver no hay clic: sin esto, saldría lanzado lo que llevaba.
+  grip.drop();
   playing = controls.active = on;
   controls.release();
   charger.cancel();
@@ -199,6 +228,8 @@ $('play').addEventListener('click', () => void play());
 $('home').addEventListener('click', () => {
   flight = newFlight(START);
   before = { ...START };
+  grip.drop();
+  tempo.stop();
   Object.assign(controls.input, { yaw: 0, pitch: 0.04 });
   hero.reset(); effects.reset(); chase.reset();
   around = 0;
@@ -238,7 +269,7 @@ function setQuality(q: Settings['quality']): void {
 }
 quality.addEventListener('change', () => { setQuality(QUALITIES.find((q) => q === quality.value) ?? DEFAULTS.quality); save(); });
 $('normal').addEventListener('click', () => {
-  Object.assign(settings, DEFAULTS, { hero: settings.hero });
+  Object.assign(settings, DEFAULTS, { hero: settings.hero, power: settings.power });
   audio.setVolume(settings.volume);
   audio.setAmbient(settings.ambient);
   void fill(settings.full);
@@ -256,6 +287,7 @@ function showHero(): void {
   about.textContent = LOOKS[who.id].about;
   for (const b of picks.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.hero === who.id));
 }
+function say(text: string): void { toast.textContent = text; toastLeft = 1.4; }
 function pick(id: HeroId): void {
   if (id === who.id) return;
   const old = hero;
@@ -265,8 +297,10 @@ function pick(id: HeroId): void {
   old.group.visible = false;
   charger.cancel();
   effects.wear(LOOKS[id], who.wave);
+  dress();
+  grip.drop();
   effects.swap(flight.pos, playing ? flight.vel : { x: 0, y: 0, z: 0 }, chase.camera);
-  if (playing) { audio.swap(); toast.textContent = who.name; toastLeft = 1.4; }
+  if (playing) { audio.swap(); say(who.name); }
   settings.hero = id;
   save();
   showHero();
@@ -286,6 +320,22 @@ controls.onPick = (n) => {
 };
 showHero();
 
+// ---------- Poderes ----------
+controls.onChoose = (dx, dy) => wheel.move(dx, dy);
+controls.onWheel = (open) => {
+  if (open) { wheel.show(settings.power, LOOKS[who.id].ring); audio.pause(); return; }
+  const power = wheel.close();
+  audio.start();
+  if (!power || power === settings.power) return;
+  settings.power = power;
+  charger.cancel();
+  beam.cancel();
+  grip.drop();
+  audio.choose();
+  say(POWERS.find((p) => p.id === power)!.name);
+  save();
+};
+
 // ---------- Juego ----------
 function release(charge: number, speed: number): void {
   const wave = shock.release(flight.pos, charge, speed, who);
@@ -294,6 +344,7 @@ function release(charge: number, speed: number): void {
   if (wave.power > 0.6) chase.punch();
 }
 controls.onReset = () => {
+  grip.drop();
   props.rewind();
   shock.clear();
   physics.reset();
@@ -302,6 +353,7 @@ controls.onReset = () => {
   shards.clear();
   rocks.clear();
   cracks.clear();
+  beam.clear();
   audio.rewind();
 };
 
@@ -335,6 +387,11 @@ function advance(dt: number): void {
         if (e.type === 'crash') shock.crash(e.pos, e.strength);
         else { release(Math.max(charger.level, e.strength), e.strength * FLIGHT.max); charger.cancel(); }
       }
+      else if (e.type === 'ram') {
+        chase.shake(0.75);
+        shock.crash(e.pos, Math.min(1, 0.75 * who.force));
+        release(0.45, 0);
+      }
       else if (e.type === 'splash') chase.shake(0.3 + e.strength * 0.4);
       else if (e.type === 'takeoff') chase.shake(0.25);
       else if (e.type === 'jump') { chase.shake(e.strength * 0.4); if (e.strength > 0.6) chase.punch(); }
@@ -344,14 +401,47 @@ function advance(dt: number): void {
     const spring = springOf(flight);
     if (spring > 0) effects.brace(flight.pos, flight.vel, spring);
     if (flight.stun > 0) charger.cancel();
-    const charge = charger.step(playing && controls.takeHold() && flight.stun <= 0, STEP);
+    const holding = controls.takeHold() && playing && flight.stun <= 0;
+    const charge = charger.step(holding && settings.power === 'wave', STEP);
     if (charge !== null) release(charge, length(flight.vel));
+    const { view } = controls, look = lookDir(view.yaw, view.pitch), from = add(flight.pos, eye);
+    // Un poder sostenido espera a que termine la embestida.
+    const using = (p: typeof settings.power) => holding && flight.ram <= 0 && settings.power === p;
+    beam.step(using('beam'), flight.pos, from, look, who, STEP, tempo.rate);
+    if (flight.stun > 0) grip.drop();
+    if (grip.step(using('grip'), flight.pos, flight.vel, from, view, who, tempo.rate, STEP)) { hero.burst = 0.25; chase.shake(0.3); }
+    const single = settings.power === 'ram' || settings.power === 'slow';
+    if (press.step(holding && single, settings.power === 'slow' || canRam(flight))) {
+      if (settings.power === 'ram') {
+        startRam(flight, look);
+        effects.dash(flight.pos, look);
+        audio.ram(who.wave);
+        chase.punch();
+        chase.shake(0.35);
+      } else if (tempo.toggle(who)) {
+        audio.slowing(tempo.on);
+        if (tempo.on) { veil.start(); beat = 0.7; }
+      }
+    }
+    if (flight.ram > 0) {
+      effects.wake(flight.pos);
+      shock.graze(flight.pos, 5 * Math.sqrt(who.force));
+    }
+    const slow = tempo.on;
+    tempo.step(STEP);
+    if (slow && !tempo.on) audio.slowing(false);
+    if (tempo.on && (beat -= STEP) <= 0) { audio.beat(); beat = 1.05; }
+    if (beam.level > 0) chase.hum(0.3 * beam.level * Math.sqrt(who.force));
     if (physics.plough(before, flight.pos, flight.vel).length) chase.shake(0.12);
-    shock.step(STEP);
+    shock.step(STEP * tempo.rate);
+    worldOwed += STEP * tempo.rate;
+    if (worldOwed < STEP * 0.999) continue;
+    worldOwed = tempo.level > 0 ? worldOwed - STEP : 0;
     physics.step();
     for (const b of physics.bumps) {
+      if (b.hard) { shock.crash(b.pos, 0.3 + b.strength * 0.5 * who.force); effects.on({ type: 'crash', strength: 0.35, pos: b.pos, n: { x: 0, y: 1, z: 0 } }, flight.vel); }
       effects.bump(b);
-      audio.bump(b, Math.hypot(b.pos.x - flight.pos.x, b.pos.y - flight.pos.y, b.pos.z - flight.pos.z), sideOf(flight.pos, controls.input.yaw, b.pos));
+      audio.bump(b, Math.hypot(b.pos.x - flight.pos.x, b.pos.y - flight.pos.y, b.pos.z - flight.pos.z), sideOf(flight.pos, controls.view.yaw, b.pos));
     }
   }
 }
@@ -361,11 +451,15 @@ function draw(dt: number): void {
   const pos = { x: lerp(before.x, flight.pos.x, k), y: lerp(before.y, flight.pos.y, k), z: lerp(before.z, flight.pos.z, k) };
   const floor = floorBelow(flight.pos, blocks);
   const idle = !started;
-  const yaw = idle ? menuYaw() : controls.input.yaw, pitch = idle ? OPENING_PITCH : controls.input.pitch;
+  controls.glance.ease(dt);
+  const { yaw, pitch } = idle ? { yaw: menuYaw(), pitch: OPENING_PITCH } : controls.view;
   around += (+posing - around) * (1 - Math.exp(-6 * dt));
   if (around < 0.001 && !posing) around = 0;
+  const world = Math.min(1, (worldOwed + owed * tempo.rate) / STEP), slowed = dt * tempo.rate;
+  hero.aim = beam.level > 0 || grip.busy ? { yaw, pitch } : null;
   hero.update(flight, pos, idle ? NO_INPUT : controls.input, charger.level, dt, time);
   chase.front = around;
+  chase.aiming = beam.level > 0;
   chase.update(pos, flight.vel, yaw + around * 2.85, pitch + (0.02 - pitch) * around, hero.bank, dt, time, blocks, settings);
   aside = idle ? 1 : aside + (+posing - aside) * (1 - Math.exp(-3.5 * dt));
   // En ventanas angostas no hay lugar al lado.
@@ -375,20 +469,22 @@ function draw(dt: number): void {
   for (const f of Object.values(figures)) f.group.visible = f === hero && chase.distance > 1.3;
   warmFigures();
   chase.camera.updateMatrixWorld();
-  effects.update(flight, pos, hero, chase.camera, floor, renderer.domElement.height * 0.8, dt);
+  effects.update(flight, pos, hero, chase.camera, floor, renderer.domElement.height * 0.8, dt, tempo.rate);
+  eye = { x: chase.camera.position.x - pos.x, y: chase.camera.position.y - pos.y, z: chase.camera.position.z - pos.z };
+  beam.draw(pos, hero.muzzle(hand), lookDir(yaw, pitch), who, chase.camera, dt);
+  audio.beam(beam.level, who.wave, beam.touching);
+  grip.draw(hero.muzzle(hand), world, dt);
+  shell.draw(pos, flight.vel, flight.ram > 0, dt);
+  veil.update(tempo.level, chase.camera.aspect, dt);
+  audio.slow(tempo.level);
   effects.charge(pos, charger.level, charger.level > 0 ? floorBelow(pos, blocks) : 0, chase.camera);
-  props.update(k, dt);
-  trees.update(time);
-  shards.update(time);
-  rocks.update(time);
-  cracks.update(dt);
-  clouds.update(time);
-  mist.update(time);
-  landmarks.update(time);
+  props.update(world, dt);
+  for (const w of [trees, shards, rocks, clouds, mist, landmarks]) w.update(worldTime);
+  cracks.update(slowed);
   shock.draw();
-  audio.charge(Math.max(charger.level, springOf(flight) * 0.6), who.wave);
+  audio.charge(Math.max(charger.level, springOf(flight) * 0.6, grip.level * 0.35), who.wave);
   sky.position.copy(chase.camera.position);
-  sea.update(pos.x, pos.z, time);
+  sea.update(pos.x, pos.z, worldTime);
   moonlight.target.position.set(Math.round(pos.x), Math.round(pos.y), Math.round(pos.z));
   moonlight.position.copy(moonlight.target.position).addScaledVector(lightFrom, 350);
   audio.update(mixOf(flight, floor, yaw, blocks), dt);
@@ -409,6 +505,12 @@ let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const took = Math.max(0, (now - last) / 1000), dt = Math.min(0.1, took);
   last = now;
+  // Con el aro abierto no avanza ni el tiempo ni el dibujo: queda la última imagen.
+  if (wheel.open) {
+    if (stale) draw(0);
+    stale = false;
+    return;
+  }
   if (playing && settings.quality === 'auto' && pace.frame(took)) { resize(); showLevel(); }
   // En pausa se detiene todo; antes de empezar, el héroe flota ante la luna.
   if (started && !playing) {
@@ -419,6 +521,7 @@ renderer.setAnimationLoop((now) => {
     return;
   }
   time += dt;
+  worldTime += dt * tempo.rate;
   advance(dt);
   draw(dt);
 });
@@ -431,7 +534,7 @@ start.focus({ preventScroll: true });
 if (import.meta.env.DEV) {
   Object.assign(window, {
     dev: {
-      get flight() { return flight; }, controls, chase, renderer, settings, blocks, clouds, mist, sea, sky, bloom, effects, moonlight, figures, physics, pick, get hero() { return hero; }, get who() { return who.id; }, scene, glass, charger, release, shock, city, trees, shards, rocks, props, audio, composer,
+      get flight() { return flight; }, controls, chase, renderer, settings, blocks, clouds, mist, sea, sky, bloom, effects, moonlight, figures, physics, pick, get hero() { return hero; }, get who() { return who.id; }, scene, glass, charger, release, shock, beam, grip, tempo, veil, shell, wheel, city, trees, shards, rocks, props, audio, composer,
       /** Juega sin capturar el mouse, para poder probar desde fuera. */
       play: () => setPlaying(true),
       pause: () => setPlaying(false),

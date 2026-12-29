@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Tree } from '../core/props';
-import { length, add } from '../core/vec';
+import { toSegment } from '../core/beam';
+import { length, add, type Vec } from '../core/vec';
 import { kickAt, type Wave } from '../core/wave';
 
 type RGB = [number, number, number];
@@ -46,6 +47,8 @@ export class Trees {
   update(time: number): void { for (const r of this.rows) r.update(time); }
   /** `sign` negativo los dobla hacia el centro. */
   shake(w: Wave, from: number, to: number, sign = 1): void { for (const r of this.rows) r.shake(w, from, to, sign); }
+  /** El rayo dobla los que quedan a menos de `near` metros. */
+  blow(a: Vec, b: Vec, dir: Vec, near: number): void { for (const r of this.rows) r.blow(a, b, dir, near); }
 }
 
 class Row {
@@ -53,7 +56,7 @@ class Row {
   private readonly time = { value: 0 };
   private readonly hit: THREE.InstancedBufferAttribute;
 
-  constructor(private readonly places: readonly Tree[], parts: THREE.BufferGeometry[], tall: number) {
+  constructor(private readonly places: readonly Tree[], parts: THREE.BufferGeometry[], private readonly tall: number) {
     const geo = mergeGeometries(parts);
     this.hit = new THREE.InstancedBufferAttribute(new Float32Array(places.length * 4), 4);
     for (let i = 0; i < places.length; i++) this.hit.setXYZW(i, 0, 0, -100, 0);
@@ -86,6 +89,15 @@ class Row {
       if (d <= from || d > to) return;
       const flat = Math.hypot(away.x, away.z) || 1;
       this.hit.setXYZW(i, away.x / flat, away.z / flat, this.time.value, sign * Math.min(3, kickAt(w, d) * 0.085));
+      this.hit.needsUpdate = true;
+    });
+  }
+  blow(a: Vec, b: Vec, dir: Vec, near: number): void {
+    const flat = Math.hypot(dir.x, dir.z) || 1, now = this.time.value;
+    this.places.forEach((p, i) => {
+      // Espera a que termine de mecerse un poco: empezar de nuevo en cada paso lo dejaría tieso.
+      if (now - this.hit.getZ(i) < 0.4 || toSegment({ x: p.x, y: p.y + this.tall * 0.7, z: p.z }, a, b) > near) return;
+      this.hit.setXYZW(i, dir.x / flat, dir.z / flat, now, 1.1);
       this.hit.needsUpdate = true;
     });
   }

@@ -16,6 +16,8 @@ export interface Look {
   hot: RGB; mid: RGB; deep: RGB; ring: string;
   cape: CapeShape;
   poses: Partial<Record<'hover' | 'fly' | 'max' | 'charge' | 'burst', Pose>>;
+  /** Con qué lanza el rayo: la mano derecha o las dos. */
+  beam: 'one' | 'both';
   about: string;
 }
 
@@ -35,6 +37,7 @@ export const LOOKS: Record<HeroId, Look> = {
       outside: '#232230', inside: '#a01c30', tip: [2.1, 0.75, 0.8],
     },
     poses: {},
+    beam: 'one',
     about: 'Equilibrado. Su onda es una corona solar que lo barre todo.',
   },
   espectro: {
@@ -56,6 +59,7 @@ export const LOOKS: Record<HeroId, Look> = {
       charge: { pitch: -0.05, drop: 0, torso: -0.12, head: 0, ...both([1.5, 0.5, 0.35], [0.25, 0.03, -0.7], [-0.1, 0.03, -0.5]) },
       burst: { pitch: 0.15, drop: 0, torso: 0.35, head: 0.3, ...both([0.35, 1.5, 0.05], [-0.2, 0.05, -0.2], [-0.35, 0.05, -0.4]) },
     },
+    beam: 'one',
     about: 'El más rápido y ágil. Su onda atrae las cosas y luego las expulsa.',
   },
   obsidiana: {
@@ -77,6 +81,7 @@ export const LOOKS: Record<HeroId, Look> = {
       charge: { pitch: 0.1, drop: 0, torso: 0.28, head: 0.1, ...both([2.75, 0.3, 0.75], [0.75, 0.14, -1.2], [0.4, 0.14, -0.9]) },
       burst: { pitch: -0.3, drop: 0, torso: -0.55, head: 0.3, ...both([0.95, 0.12, 0.1], [1.2, 0.14, -1.4], [0.8, 0.14, -1.2]) },
     },
+    beam: 'both',
     about: 'Lento y brutal. Su onda agrieta el suelo y lanza rocas.',
   },
 };

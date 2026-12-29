@@ -19,6 +19,9 @@ export class Audio {
   private echo!: GainNode;
   private wind!: { body: Loop; hiss: Loop; low: Loop };
   private place!: { cape: Loop; flap: OscillatorNode; city: Loop; seaL: Loop; seaR: Loop; fountain: Loop; rush: Loop; side: StereoPannerNode };
+  private ray!: { roar: Loop; tone: OscillatorNode; second: OscillatorNode; gain: GainNode };
+  /** Con el tiempo lento todo se oye como bajo el agua. */
+  private under!: BiquadFilterNode;
   private sleep = 0;
   private nextCar = 2;
   private gust = 0;
@@ -42,7 +45,9 @@ export class Audio {
     // Último freno: lo que se pase de fuerte se redondea en vez de tronar.
     const round = ctx.createWaveShaper();
     round.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = i / 1024 - 1, a = Math.abs(x); return Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.36 * Math.tanh((a - 0.6) / 0.36)); });
-    this.master.connect(squeeze).connect(round).connect(ctx.destination);
+    this.under = ctx.createBiquadFilter();
+    this.under.type = 'lowpass'; this.under.frequency.value = 20000; this.under.Q.value = 0.4;
+    this.master.connect(this.under).connect(squeeze).connect(round).connect(ctx.destination);
     this.air = ctx.createGain(); this.duck = ctx.createGain(); this.hits = ctx.createGain(); this.echo = ctx.createGain();
     this.air.gain.value = this.airGain();
     this.duck.connect(this.air).connect(this.master);
@@ -75,6 +80,12 @@ export class Audio {
       return { filter, gain };
     };
     this.wind = { body: loop('bandpass', 250, 0.7, 1), hiss: loop('highpass', 2600, 0.4, 1.1), low: loop('lowpass', 95, 0.8, 0.7) };
+    const rayGain = ctx.createGain(), rayTone = ctx.createOscillator(), raySecond = ctx.createOscillator(), dull = ctx.createBiquadFilter();
+    rayGain.gain.value = 0; dull.type = 'lowpass'; dull.frequency.value = 900;
+    rayTone.type = raySecond.type = 'sawtooth';
+    rayTone.connect(dull); raySecond.connect(dull); dull.connect(rayGain).connect(this.hits);
+    rayTone.start(); raySecond.start();
+    this.ray = { roar: loop('bandpass', 700, 0.7, 1, this.hits), tone: rayTone, second: raySecond, gain: rayGain };
     /** Hace que un ruido suba y baje solo: olas, tela. */
     const sway = (freq: number, depth: number, shape: OscillatorType = 'sine', pan = 0) => {
       const o = ctx.createOscillator(), d = ctx.createGain(), g = ctx.createGain(), p = ctx.createStereoPanner();
@@ -227,6 +238,67 @@ export class Audio {
     this.hum.gain.gain.setTargetAtTime(level > 0 ? 0.05 + level * 0.2 : 0, t, level > 0 ? 0.05 : 0.015);
   }
 
+  /** El arranque del rayo. */
+  beamOn(kind: WaveKind): void {
+    if (!this.ctx) return;
+    this.hush(0.35);
+    if (kind === 'pull') { this.burst('bandpass', 900, 5200, 0.22, 0.55); this.ping(988, 0.35, 0.07, 0); }
+    else if (kind === 'quake') { this.thump(80, 26, 0.45, 0.9); this.burst('lowpass', 700, 120, 0.4, 0.9); }
+    else { this.thump(130, 48, 0.28, 0.6); this.burst('bandpass', 380, 1900, 0.28, 0.7); }
+  }
+
+  /** El rayo mientras sale. Si toca algo, ruge más. */
+  beam(level: number, kind: WaveKind, touching: boolean): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, r = this.ray, to = (p: AudioParam, v: number, ease = 0.03) => p.setTargetAtTime(v, t, ease);
+    const [note, ratio, noise, roar, tone] = kind === 'pull' ? [196, 1.505, 2700, 0.3, 0.1] : kind === 'quake' ? [41, 1.04, 210, 0.8, 0.17] : [73, 1.5, 620, 0.75, 0.13];
+    const shake = Math.sin(t * 31) * 0.02 + Math.random() * 0.03;
+    to(r.tone.frequency, note * (1 + shake));
+    to(r.second.frequency, note * ratio * (1 - shake));
+    to(r.roar.filter.frequency, noise * (touching ? 1.25 : 1) * (1 + shake * 4));
+    to(r.roar.gain.gain, level * roar * (touching ? 1 : 0.65));
+    to(r.gain.gain, level * tone);
+  }
+
+  /** Telequinesis: toma algo, o avisa que no hay nada que tomar. */
+  grab(count: number, kind: WaveKind): void {
+    if (!this.ctx) return;
+    if (!count) { this.thump(150, 90, 0.12, 0.25); return; }
+    this.swell(180, kind === 'pull' ? 1700 : kind === 'quake' ? 420 : 900, 0.35, 0.6);
+    this.thump(kind === 'quake' ? 60 : 95, 38, 0.35, 0.6);
+    if (kind === 'pull') this.ping(659, 0.5, 0.06, 0.05);
+  }
+  hurl(kind: WaveKind): void {
+    if (!this.ctx) return;
+    this.hush(0.4);
+    this.burst('bandpass', 2200, 260, 0.4, 0.9);
+    this.thump(kind === 'quake' ? 90 : 130, 30, 0.4, 0.9);
+    if (kind === 'pull') this.ping(988, 0.4, 0.07, 0);
+  }
+
+  ram(kind: WaveKind): void {
+    if (!this.ctx) return;
+    this.hush(0.6);
+    this.thump(kind === 'quake' ? 95 : 150, 32, 0.45, 1);
+    this.burst('bandpass', kind === 'pull' ? 700 : 320, kind === 'pull' ? 4200 : 1900, 0.4, 0.9);
+    this.burst('lowpass', 1500, 90, 0.6, 0.6, 0.05);
+  }
+
+  /** Tiempo lento: al empezar todo se hunde; al terminar, sale a flote. */
+  slowing(on: boolean): void {
+    if (!this.ctx) return;
+    if (on) { this.thump(210, 24, 1.1, 0.9); this.burst('bandpass', 2600, 160, 0.9, 0.6); }
+    else { this.swell(200, 2400, 0.45, 0.5); this.thump(50, 120, 0.3, 0.4); }
+  }
+  slow(level: number): void {
+    if (this.ctx) this.under.frequency.setTargetAtTime(20000 * Math.pow(0.055, level), this.ctx.currentTime, 0.04);
+  }
+  /** Latido, mientras dura. */
+  beat(): void { if (this.ctx) { this.thump(62, 40, 0.16, 0.5); this.thump(56, 36, 0.18, 0.36, 0.2); } }
+
+  /** Un poder elegido en el aro. */
+  choose(): void { if (this.ctx) { this.ping(587, 0.12, 0.08, 0.04); this.ping(880, 0.22, 0.08, 0.1); } }
+
   wave(power: number, kind: WaveKind): void {
     if (!this.ctx) return;
     this.hush(0.4 + power * 0.6, kind === 'pull' ? WAVE.pull : 0);
@@ -294,7 +366,7 @@ export class Audio {
     const s = e.strength;
     if (e.type === 'boom') { this.hush(1); this.thump(110, 24, 1.4, 1.5); this.burst('lowpass', 2600, 60, 2.2, 1.6); this.burst('lowpass', 700, 50, 2.6, 0.7, 0.16); }
     else if (e.type === 'impact') { this.thump(95, 22, 0.7 + s, 0.8 + s); this.burst('lowpass', 900 + s * 1500, 60, 0.8 + s * 1.3, 0.7 + s); }
-    else if (e.type === 'crash') { this.thump(140, 40, 0.4, 0.8 + s * 0.6); this.burst('lowpass', 3200, 180, 0.6 + s * 0.4, 0.8 + s * 0.6); }
+    else if (e.type === 'crash' || e.type === 'ram') { this.thump(140, 40, 0.4, 0.8 + s * 0.6); this.burst('lowpass', 3200, 180, 0.6 + s * 0.4, 0.8 + s * 0.6); }
     else if (e.type === 'splash') { this.burst('bandpass', 1500, 320, 0.9 + s, 0.8 + s); this.thump(80, 30, 0.4, 0.4 + s * 0.6); }
     else if (e.type === 'takeoff') { this.burst('bandpass', 260, 1300, 0.55, 0.7); this.thump(80, 35, 0.3, 0.5); }
     else if (e.type === 'jump') { this.burst('bandpass', 420, 900 + s * 900, 0.16 + s * 0.35, 0.3 + s * 0.5); this.thump(110, 60 - s * 28, 0.12 + s * 0.4, 0.3 + s * 0.8); }

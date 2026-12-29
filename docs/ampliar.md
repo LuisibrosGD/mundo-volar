@@ -19,12 +19,22 @@ Un consejo que sirve para casi todo: **agrega primero el nombre al tipo** (`Hero
 
 El botón del menú sale solo. El vuelo no se toca.
 
+## Un poder
+
+1. `src/core/powers.ts`: su id en `PowerId` y su renglón en `POWERS`. El aro se reparte solo.
+2. `src/wheel.ts`: su dibujo en `ICONS`.
+3. Sus reglas, en un archivo de `src/core` con pruebas; lo que se ve, en `src/engine`.
+4. `src/main.ts`: en `advance`, úsalo solo si `settings.power` es el suyo; y en `controls.onWheel`, `setPlaying`, `pick` y `controls.onReset`, cancélalo si hace falta. Si es de un solo clic, usa `press`. ⚠
+5. `src/engine/audio.ts`: su sonido. ⚠
+6. `src/keyboard.ts`, `index.html`, README y [diseno.md](diseno.md): cómo se usa. ⚠
+
 ## Una clase de onda
 
 1. `src/core/heroes.ts`: agrega el nombre a `WaveKind`.
 2. `src/heroes/looks.ts`: dale su número en `KIND`. Es el que reciben los sombreadores.
 3. `src/engine/shock.ts` y `src/engine/effects.ts`: los sombreadores eligen el dibujo con `uKind`. Sin un caso propio, un número nuevo se ve como el último. ⚠
 4. `src/engine/audio.ts`: su sonido, en `charge` y en `wave`. ⚠
+   Los demás poderes toman su estilo de la misma clase: `beam.ts`, `grip.ts` y `ram.ts` de `src/engine`, y `beamOn` y `beam` en `audio.ts`. ⚠
 5. Si mueve las cosas de otra manera, `push` en `src/core/physics.ts`, con su prueba en `tests/wave.test.ts` o `tests/props.test.ts`.
 
 ## Un objeto suelto

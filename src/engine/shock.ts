@@ -204,6 +204,17 @@ export class Shock {
     }
   }
 
+  private wait = 0;
+  /** Lo que rompe la embestida al pasar junto a una fachada. */
+  graze(pos: Vec, r: number): void {
+    const { glass, city, shards, audio } = this.p, panes = glass.shatter(pos, 0, r, r);
+    this.wait--;
+    if (!panes.length) return;
+    city.glassChanged();
+    shards.burst(panes, 0.7);
+    if (this.wait <= 0) { audio.glass(0.5); this.wait = 6; }
+  }
+
   /** Chocar de frente rompe los vidrios de alrededor. */
   crash(pos: Vec, strength: number): void {
     const { glass, city, shards, audio } = this.p, r = 4 + strength * 10;

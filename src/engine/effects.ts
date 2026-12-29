@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FLIGHT, type Flight, type FlightEvent } from '../core/flight';
-import { clamp, length, type Vec } from '../core/vec';
+import { clamp, length, lerp, smooth, type Vec } from '../core/vec';
 import { SEA } from '../core/world';
 import type { Bump } from '../core/physics';
 import type { WaveKind } from '../core/heroes';
@@ -23,6 +23,8 @@ export class Effects {
   private readonly cone: THREE.Mesh;
   private readonly coneAlpha = { value: 0 };
   private time = 0;
+  /** El reloj de lo que ya salió al mundo: chispas, polvo y anillos. Va más lento con el tiempo lento. */
+  private clock = 0;
   /** Lo que se forma detrás del héroe mientras carga. */
   private readonly aura: THREE.Mesh;
   private readonly auraUniforms = { uLevel: { value: 0 }, uTime: { value: 0 }, uFloor: { value: 0 }, uKind: { value: 0 }, uHot: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() } };
@@ -110,8 +112,9 @@ export class Effects {
     // Cono de vapor que lo envuelve mientras va por encima de la barrera.
     this.cone = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 2.6, 4.2, 40, 1, true), new THREE.ShaderMaterial({
       uniforms: { uAlpha: this.coneAlpha }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform float uAlpha; varying vec2 vUv; void main() { float a = smoothstep(0.0, 0.5, vUv.y) * smoothstep(1.0, 0.8, vUv.y); gl_FragColor = vec4(vec3(0.6, 0.58, 0.8) * a * uAlpha, 1.0); }`,
+      vertexShader: `varying vec2 vUv; varying vec3 vN, vTo; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vTo = -p.xyz; gl_Position = projectionMatrix * p; }`,
+      // Solo se marca la orilla: relleno, taparía al héroe y lo que hay detrás.
+      fragmentShader: `uniform float uAlpha; varying vec2 vUv; varying vec3 vN, vTo; void main() { float edge = 1.0 - min(1.0, abs(dot(normalize(vN), normalize(vTo)))); float a = smoothstep(0.0, 0.5, vUv.y) * smoothstep(1.0, 0.8, vUv.y); gl_FragColor = vec4(vec3(0.6, 0.58, 0.8) * a * uAlpha * (0.04 + 0.7 * edge * edge), 1.0); }`,
     }));
     this.cone.renderOrder = 4;
     this.group.add(this.cone);
@@ -179,13 +182,13 @@ export class Effects {
     (g.getAttribute('position') as THREE.BufferAttribute).setXYZ(i, p.x, p.y, p.z);
     (g.getAttribute('aVel') as THREE.BufferAttribute).setXYZ(i, ...v);
     (g.getAttribute('aColor') as THREE.BufferAttribute).setXYZ(i, ...color);
-    (g.getAttribute('aInfo') as THREE.BufferAttribute).setXYZW(i, this.time, life, size, weight);
+    (g.getAttribute('aInfo') as THREE.BufferAttribute).setXYZW(i, this.clock, life, size, weight);
     this.dirty = true;
   }
 
   private ring(p: Vec, n: Vec, from: number, to: number, life: number, power: number, tint: string, vel?: THREE.Vector3): void {
     const r = this.rings.reduce((a, b) => (b.born < a.born ? b : a));
-    Object.assign(r, { born: this.time, life, from, to, power });
+    Object.assign(r, { born: this.clock, life, from, to, power });
     r.vel.set(0, 0, 0);
     if (vel) r.vel.copy(vel);
     r.mesh.position.set(p.x, p.y, p.z);
@@ -219,8 +222,8 @@ export class Effects {
     } else if (e.type === 'splash') {
       this.ring({ x: p.x, y: 0.4, z: p.z }, n, 1, 8 + s * 34, 1.1, 0.7, '#b9b8ff');
       burst(120 + s * 300, 6 + s * 22, 18 + s * 52, foam, 1.7, 0.8 + s, 26);
-    } else if (e.type === 'crash') {
-      this.ring({ x: p.x + n.x * 0.3, y: p.y + n.y * 0.3, z: p.z + n.z * 0.3 }, n, 0.5, 5 + s * 14, 0.35, 1.4, '#ffc39a');
+    } else if (e.type === 'crash' || e.type === 'ram') {
+      this.ring({ x: p.x + n.x * 0.3, y: p.y + n.y * 0.3, z: p.z + n.z * 0.3 }, n, 0.5, 5 + s * 14, 0.35, e.type === 'ram' ? 0.8 : 1.4, e.type === 'ram' ? this.look.ring : '#ffc39a');
       burst(50 + s * 140, 9 + s * 18, 8 + s * 12, dust, 1.1, 0.7 + s, 7);
       burst(40, 12, 14, [2.4, 1.0, 0.35], 0.6, 0.1, 18);
     } else if (e.type === 'scrape') {
@@ -254,6 +257,35 @@ export class Effects {
     const s = b.strength;
     if (b.type === 'splash') for (let i = 0; i < 14 + s * 30; i++) this.dot(b.pos, [rnd() * 5, rnd(4, 10 + s * 10), rnd() * 5], [0.6, 0.6, 0.82], rnd(0.6, 1.2), rnd(0.2, 0.6), 18);
     else if (b.kind !== 'crate' && b.kind !== 'bench') for (let i = 0; i < 3 + s * 12; i++) this.dot(b.pos, [rnd() * 9, rnd(1, 9), rnd() * 9], [2.6, 1.1, 0.35], rnd(0.3, 0.6), rnd(0.05, 0.1), 16);
+  }
+
+  /** Donde pega el rayo: chispas y humo, o vapor si es agua. */
+  burn(p: Vec, n: Vec, wet: boolean): void {
+    const at = { x: p.x + n.x * 0.2, y: p.y + n.y * 0.2, z: p.z + n.z * 0.2 };
+    if (wet) {
+      for (let i = 0; i < 3; i++) this.dot(at, [rnd() * 6, rnd(4, 17), rnd() * 6], [0.6, 0.6, 0.8], rnd(0.5, 1.1), rnd(0.3, 0.9), 15);
+      return;
+    }
+    for (let i = 0; i < 3; i++) this.dot(at, [n.x * rnd(3, 14) + rnd() * 8, n.y * rnd(3, 14) + rnd(-3, 8), n.z * rnd(3, 14) + rnd() * 8], this.spark(), rnd(0.25, 0.6), rnd(0.06, 0.14), 14);
+    if (Math.random() < 0.35) this.dot(at, [n.x * 3 + rnd() * 2, rnd(1, 5), n.z * 3 + rnd() * 2], [0.3, 0.25, 0.32], rnd(0.8, 1.6), rnd(0.5, 1.1), -1);
+  }
+
+  /** Lo que levanta la telequinesis se despega con polvo y chispas. */
+  lift(p: Vec): void {
+    for (let i = 0; i < 16; i++) this.dot({ x: p.x + rnd() * 2, y: p.y - 0.6, z: p.z + rnd() * 2 }, [rnd() * 4, rnd(0.5, 5), rnd() * 4], i % 2 ? this.spark() : [0.4, 0.33, 0.4], rnd(0.5, 1), i % 2 ? rnd(0.06, 0.13) : rnd(0.4, 0.8), i % 2 ? -4 : 1);
+  }
+
+  /** El arranque de la embestida: un anillo que se queda atrás. */
+  dash(p: Vec, dir: Vec): void {
+    this.ring(p, dir, 0.4, 6.5, 0.45, 1.2, this.look.ring);
+    for (let i = 0; i < 46; i++) {
+      const v = new THREE.Vector3(rnd(), rnd(), rnd()).normalize().multiplyScalar(rnd(4, 16));
+      this.dot(p, [v.x - dir.x * 14, v.y - dir.y * 14, v.z - dir.z * 14], this.spark(), rnd(0.3, 0.7), rnd(0.06, 0.15), 4);
+    }
+  }
+  /** Chispas que va dejando. */
+  wake(p: Vec): void {
+    for (let i = 0; i < 7; i++) this.dot({ x: p.x + rnd() * 0.8, y: p.y + rnd() * 0.8, z: p.z + rnd() * 0.8 }, [rnd() * 7, rnd() * 7, rnd() * 7], this.spark(), rnd(0.35, 0.8), rnd(0.06, 0.16), 2);
   }
 
   charge(pos: Vec, level: number, floor: number, camera: THREE.Camera): void {
@@ -307,9 +339,10 @@ export class Effects {
 
   private spark(): RGB { const h = this.look.hot; return [h[0] * 1.15, h[1] * 1.15, h[2] * 1.15]; }
 
-  update(f: Flight, pos: Vec, hero: HeroFigure, camera: THREE.Camera, floor: number, tall: number, dt: number): void {
+  update(f: Flight, pos: Vec, hero: HeroFigure, camera: THREE.Camera, floor: number, tall: number, dt: number, rate = 1): void {
     this.time += dt;
-    this.dotUniforms.uTime.value = this.time;
+    this.clock += dt * rate;
+    this.dotUniforms.uTime.value = this.clock;
     this.dotUniforms.uTall.value = tall;
     const speed = length(f.vel);
 
@@ -342,11 +375,17 @@ export class Effects {
     const warm = this.time < 0.3;
     for (const r of this.rings) {
       if (!r.mesh.visible) continue;
-      const k = (this.time - r.born) / r.life;
+      const k = (this.clock - r.born) / r.life;
       if (k >= 1) { r.mesh.visible = warm; continue; }
-      r.mesh.position.addScaledVector(r.vel, dt);
+      r.mesh.position.addScaledVector(r.vel, dt * rate);
       r.mesh.scale.setScalar(r.from + (r.to - r.from) * (1 - Math.pow(1 - k, 2.4)));
-      (r.mesh.material as THREE.ShaderMaterial).uniforms.uAlpha.value = (1 - k) * (1 - k) * r.power;
+      let seen = 1;
+      if (r.vel.lengthSq() > 0) {
+        // El anillo viaja con el héroe: visto desde delante queda pegado a la cámara y taparía todo.
+        const way = r.vel.clone().normalize(), to = r.mesh.position.clone().sub(camera.position).normalize();
+        seen = lerp(0.12, 1, smooth((way.dot(to) + 0.2) / 0.9));
+      }
+      (r.mesh.material as THREE.ShaderMaterial).uniforms.uAlpha.value = (1 - k) * (1 - k) * r.power * seen;
     }
 
     const over = clamp((speed - FLIGHT.boom + 12) / 35);

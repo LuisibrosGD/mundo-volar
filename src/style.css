@@ -69,5 +69,17 @@ select { font: inherit; color: var(--ink); background: #2a2546; border: 1px soli
 /* Espera a que se vaya la ayuda anterior, para no encimarse. */
 .help.on { transition-delay: 0.7s; }
 kbd { font: inherit; font-weight: 600; padding: 2px 8px; margin-right: 4px; border-radius: 4px; background: #110e26b0; }
+#wheel { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0818a6; opacity: 0; visibility: hidden; transition: opacity 0.1s, visibility 0.1s; pointer-events: none; }
+#wheel.on { opacity: 1; visibility: visible; }
+#wheel svg { width: min(440px, 80vmin); overflow: visible; }
+#wheel .slice { fill: #171332e0; stroke: #ffffff2e; stroke-width: 1.5; }
+#wheel .icon { fill: none; stroke: var(--soft); stroke-width: 3; stroke-linecap: round; }
+#wheel .icon .fill { fill: var(--soft); stroke: none; }
+#wheel text { fill: var(--soft); font-size: 21px; font-weight: 600; text-anchor: middle; }
+#wheel .on .slice { fill: var(--hero); stroke: none; }
+#wheel .on .icon { stroke: #14101f; }
+#wheel .on .icon .fill, #wheel .on text { fill: #14101f; }
+#wheel .hub { fill: var(--soft); }
+#wheel .needle { fill: var(--hero); }
 @media (max-width: 800px) {
   .help { flex-wrap: wrap; justify-content: center; width: 90%; gap: 10px 18px; } }

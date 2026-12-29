@@ -12,6 +12,9 @@ export class ChaseCamera {
   distance = 4.6;
   /** 1 cuando se ve al héroe de frente en el menú: se acerca y baja. */
   front = 0;
+  /** Verdadero al lanzar el rayo: se asoma sobre el hombro, o el cuerpo lo taparía. */
+  aiming = false;
+  private shoulder = 0;
   private readonly slow = new THREE.Vector3();
   private trauma = 0;
   private kick = 0;
@@ -19,6 +22,8 @@ export class ChaseCamera {
   private roll = 0;
 
   shake(amount: number): void { this.trauma = clamp(this.trauma + amount); }
+  /** Vibración pareja mientras algo la sostenga. */
+  hum(amount: number): void { this.trauma = Math.max(this.trauma, amount); }
   /** Tirón de apertura al romper la barrera. */
   punch(): void { this.kick = 1; }
 
@@ -31,6 +36,13 @@ export class ChaseCamera {
     const back = scale(lookDir(yaw, pitch), -1);
     const fast = clamp(this.speed / FLIGHT.max);
     const pivot = { x: pos.x, y: pos.y + 0.85 + fast * 0.55 - this.front * 0.8, z: pos.z };
+    this.shoulder += (+this.aiming - this.shoulder) * ease(this.aiming ? 9 : 4);
+    if (this.shoulder > 0.005) {
+      const right = { x: Math.cos(yaw), y: 0, z: -Math.sin(yaw) }, side = clipDistance(pivot, right, 1.75 * this.shoulder, boxes);
+      pivot.x += right.x * side;
+      pivot.z += right.z * side;
+      pivot.y += 0.25 * this.shoulder;
+    }
     const want = (distanceFor(this.speed) + this.kick * 2) * (1 - this.front * 0.22);
     const free = clipDistance(pivot, back, want, boxes);
     // Entra de golpe para no cruzar la pared y sale despacio para no saltar.

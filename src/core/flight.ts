@@ -27,6 +27,15 @@ export const FLIGHT = {
   edge: 5000, edgeBack: 4800, ceiling: 2000,
 } as const;
 
+/** Embestida: una línea recta que casi nada detiene. */
+export const RAM = {
+  speed: 240, time: 0.42, wait: 0.7,
+  /** Velocidad con la que sigue al terminar. */
+  after: 75,
+  /** Más de frente que esto, pega; menos, resbala por la pared y sigue. */
+  steep: 0.35,
+} as const;
+
 /** Lo que distingue a cada héroe, relativo a la base. */
 export interface Hero { name: string; speed: number; turn: number }
 
@@ -54,19 +63,34 @@ export interface Flight {
   spring: number;
   /** Segundos desde la última pulsación de Espacio. */
   tapAge: number;
+  /** Segundos que le quedan a la embestida, hacia dónde va y cuánto falta para la siguiente. */
+  ram: number; ramDir: Vec; ramWait: number;
 }
 /** Qué tan cargado va el salto, de 0 a 1. */
 export const springOf = (f: Flight): number => clamp((f.spring - FLIGHT.springTap) / (FLIGHT.springFull - FLIGHT.springTap));
-export type EventType = 'jump' | 'takeoff' | 'land' | 'impact' | 'crash' | 'scrape' | 'boom' | 'splash';
+export type EventType = 'jump' | 'takeoff' | 'land' | 'impact' | 'crash' | 'scrape' | 'boom' | 'splash' | 'ram';
 /** `strength` va de 0 a 1. */
 export interface FlightEvent { type: EventType; strength: number; pos: Vec; n: Vec }
 
 export const newFlight = (pos: Vec): Flight => ({
   pos: { ...pos }, vel: vec(), mode: 'hover', stun: 0, kneel: 0, lift: 0,
-  sonic: false, returning: false, braking: false, diveHeld: 0, scrapeWait: 0, upHeld: false, spring: 0, tapAge: 9,
+  sonic: false, returning: false, braking: false, diveHeld: 0, scrapeWait: 0, upHeld: false, spring: 0, tapAge: 9, ram: 0, ramDir: vec(), ramWait: 0,
 });
 
 const UP = vec(0, 1, 0);
+
+export const canRam = (f: Flight): boolean => f.ram <= 0 && f.ramWait <= 0 && f.stun <= 0;
+/** Sale disparado hacia `dir`, también desde el suelo o cayendo. */
+export function startRam(f: Flight, dir: Vec): void {
+  f.ram = RAM.time;
+  // A pie, mirar un poco hacia abajo no lo estrella contra el piso: sale al ras.
+  f.ramDir = norm(f.mode === 'ground' && dir.y < 0 ? { ...norm({ ...dir, y: 0 }), y: -0.06 } : dir);
+  f.ramWait = RAM.time + RAM.wait;
+  f.mode = 'fly';
+  f.kneel = f.spring = f.diveHeld = f.lift = 0;
+  // Tiene su propio golpe: el estampido de la barrera sobraría en cada embestida.
+  f.sonic = true;
+}
 
 /** Avanza un paso y dice lo que pasó. Cambia `f`. */
 export function step(f: Flight, input: Input, dt: number, boxes: readonly Box[], hero: Hero): FlightEvent[] {
@@ -77,19 +101,21 @@ export function step(f: Flight, input: Input, dt: number, boxes: readonly Box[],
   f.lift = Math.max(0, f.lift - dt);
   f.scrapeWait = Math.max(0, f.scrapeWait - dt);
   f.braking = false;
+  f.ramWait = Math.max(0, f.ramWait - dt);
 
   const tapped = input.up && !f.upHeld;
   const twice = tapped && f.tapAge < FLIGHT.doubleTap;
   f.tapAge = tapped ? 0 : f.tapAge + dt;
   f.upHeld = input.up;
-  if (input.drop && !input.up && f.stun <= 0 && f.mode !== 'ground' && f.mode !== 'jump') {
+  if (input.drop && !input.up && f.stun <= 0 && f.ram <= 0 && f.mode !== 'ground' && f.mode !== 'jump') {
     f.mode = 'jump';
     f.lift = f.diveHeld = 0;
     f.vel.y = Math.min(f.vel.y, 0);
   }
 
   // En el suelo, dos toques seguidos bastan aunque el primero no haya alcanzado a saltar.
-  if (f.stun <= 0 && (f.mode === 'jump' ? tapped : f.mode === 'ground' && twice)) takeOff(f, input, events);
+  if (f.ram > 0) charge(f, dt, hero);
+  else if (f.stun <= 0 && (f.mode === 'jump' ? tapped : f.mode === 'ground' && twice)) takeOff(f, input, events);
   else if (f.mode === 'ground') walk(f, input, dt, hero, tapped, events);
   else if (f.mode === 'jump') leap(f, input, dt);
   else fly(f, input, dt, boxes, hero);
@@ -110,6 +136,14 @@ export function step(f: Flight, input: Input, dt: number, boxes: readonly Box[],
     events.push({ type: 'boom', strength: 1, pos: { ...f.pos }, n: norm(f.vel) });
   } else if (speed < FLIGHT.boomReset) f.sonic = false;
   return events;
+}
+
+function charge(f: Flight, dt: number, hero: Hero): void {
+  f.ram = Math.max(0, f.ram - dt);
+  if (f.ram < 1e-6) f.ram = 0;
+  f.mode = 'fly';
+  f.vel = scale(f.ramDir, f.ram > 0 ? RAM.speed * hero.speed : RAM.after);
+  f.vel.y = Math.min(f.vel.y, Math.max(0, (FLIGHT.ceiling - f.pos.y) * 2.5));
 }
 
 const wishOf = (input: Input): Vec =>
@@ -273,7 +307,21 @@ function touch(f: Flight, n: Vec, input: Input, events: FlightEvent[]): boolean 
   const hit = (type: EventType, strength: number) => events.push({ type, strength: clamp(strength), pos: add(f.pos, n, -RADIUS), n });
   const slide = () => { f.vel = add(f.vel, n, into); };
 
+  if (f.ram > 0) {
+    if (steep <= RAM.steep) { slide(); return false; }
+    // No lo aturde: es él quien golpea.
+    hit('ram', 1);
+    const floor = n.y > 0.7;
+    f.ram = f.diveHeld = 0;
+    f.vel = floor ? vec() : scale(n, 9);
+    f.mode = floor ? 'ground' : 'hover';
+    f.kneel = floor ? 0.7 : 0;
+    return true;
+  }
+
   if (n.y > 0.7) {
+    // La embestida terminó al ras del suelo: sigue corriendo en vez de frenar en seco.
+    if (f.mode === 'fly' && f.ramWait > RAM.wait - 0.1 && steep <= RAM.steep) { slide(); f.mode = 'ground'; return false; }
     if (f.mode === 'ground' || f.lift > 0) { slide(); return false; }
     if (f.mode === 'jump' && into <= FLIGHT.impactSpeed) {
       // Cae de pie y, si venía corriendo, sigue corriendo.
@@ -319,7 +367,7 @@ function splash(f: Flight, events: FlightEvent[]): boolean {
     events.push({ type: 'splash', strength: clamp(speed / FLIGHT.max), pos: { x: f.pos.x, y: SEA, z: f.pos.z }, n: UP });
     f.vel = vec();
     f.mode = 'hover';
-    f.diveHeld = 0;
+    f.diveHeld = f.ram = 0;
     return true;
   }
   f.vel.y = 0;

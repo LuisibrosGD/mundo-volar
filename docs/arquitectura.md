@@ -23,6 +23,7 @@ teclado y mouse ──> engine/input ──> main.ts ──> core (reglas) ─�
 | `src/heroes` | Aspecto de cada héroe y sus cuerpos `.glb` | Solo datos |
 | `src/main.ts` | Une todo: menú, ciclo del juego y orden de dibujo | Aquí se conecta; no van reglas nuevas |
 | `src/keyboard.ts` | Dibujo del teclado en la pantalla de controles | |
+| `src/wheel.ts` | Dibujo del aro de poderes | |
 | `models` | Script de Blender que genera los cuerpos | |
 | `tests` | Pruebas de `src/core` | |
 
@@ -32,9 +33,14 @@ teclado y mouse ──> engine/input ──> main.ts ──> core (reglas) ─�
 |---|---|
 | `vec.ts`, `random.ts` | Vectores, mezclas y azar repetible |
 | `world.ts` | Esfera contra caja, piso de abajo y rayos |
-| `flight.ts` | Todo el movimiento: suelo, salto, flotar, volar, picada y caída |
+| `flight.ts` | Todo el movimiento: suelo, salto, flotar, volar, picada, caída y embestida |
 | `heroes.ts` | Los números de cada héroe |
 | `wave.ts` | Carga, alcance y fuerza de la onda |
+| `powers.ts` | Qué poderes hay y cuál señala el mouse en el aro |
+| `beam.ts` | Dónde pega el rayo, por dónde pasó y sus números por héroe |
+| `grip.ts` | Telequinesis: qué toma, dónde flota y hacia dónde sale |
+| `tempo.ts` | Tiempo lento: cuánto dura y cuánto frena el mundo |
+| `glance.ts` | Mirada libre: cuánto se aparta la vista del rumbo |
 | `physics.ts` | Objetos sueltos, con Rapier |
 | `blocks.ts` | Todo lo sólido de la ciudad |
 | `details.ts` | Lo que solo se ve: pretiles, toldos, letreros, barandal y rocas |
@@ -48,10 +54,14 @@ teclado y mouse ──> engine/input ──> main.ts ──> core (reglas) ─�
 
 `main.ts` separa el cálculo del dibujo:
 
-1. **`advance`** avanza las reglas en pasos fijos de 1/60 de segundo, los que hagan falta. En cada paso: lee las teclas, llama a `step` de `flight.ts`, reparte los eventos que devuelve, carga o suelta la onda y mueve la física.
+1. **`advance`** avanza las reglas en pasos fijos de 1/60 de segundo, los que hagan falta. En cada paso: lee las teclas, llama a `step` de `flight.ts`, reparte los eventos que devuelve, usa el poder elegido y mueve la física.
 2. **`draw`** dibuja una vez por cuadro, en un punto intermedio entre los dos últimos pasos. Así se ve fluido en pantallas de más de 60 cuadros por segundo.
 
 `step` cambia el objeto `Flight` y devuelve una lista de `FlightEvent` (`takeoff`, `impact`, `crash`, `boom`...). Los efectos, el sonido y la cámara reaccionan a esos eventos. **Las reglas nunca llaman a un efecto.**
+
+**Hay dos relojes.** El héroe, la cámara y las teclas usan el normal; la física, la onda, los vidrios, las chispas, los árboles y el mar usan el del mundo (`worldTime` y `worldOwed`, en `main.ts`), que va más despacio con el tiempo lento. Lo nuevo que se mueva por su cuenta debe usar el del mundo.
+
+**Con el aro abierto no corre ninguno de los dos:** queda la última imagen, y las teclas que se tocaron mientras tanto no se repiten al cerrar (`settle`, en `input.ts`).
 
 ## Medidas del mundo
 
@@ -95,6 +105,7 @@ Meta: 60 cuadros por segundo a 1080p, es decir, menos de 16.7 ms por cuadro. En 
 - Las calidades están en la tabla `LEVELS`, de `main.ts`, y se aplican en `resize`. Baja cuesta cerca de la mitad que alta.
 - La calidad automática empieza en alta y baja un paso si el juego pasa unos segundos por debajo de 48 cuadros por segundo. No vuelve a subir sola; al elegirla de nuevo empieza otra vez en alta.
 - Todo efecto nuevo debe dibujarse una vez al arrancar, aunque sea sin brillo: si no, la tarjeta gráfica lo prepara la primera vez que se usa y da un tirón.
+- Un efecto que viaja con el héroe debe revisarse también de frente y de lado: con la mirada libre la cámara puede quedar delante.
 - Los tres héroes se dibujan una vez al inicio para que cambiar de uno a otro no dé un tirón.
 
 ## Límites al crecer
@@ -120,6 +131,7 @@ dev.play()               // jugar sin capturar el mouse
 dev.run(2)               // adelantar dos segundos
 dev.pick('obsidiana')    // cambiar de héroe
 dev.release(1, 90)       // soltar una onda: carga de 0 a 1 y velocidad en m/s
+dev.settings.power = 'beam'; dev.controls.pressed = true   // usar un poder: wave, beam, grip, ram o slow
 dev.glass.broken         // ventanas rotas
 ```
 

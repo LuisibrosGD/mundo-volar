@@ -50,3 +50,21 @@ Por qué el juego está hecho así. Antes de cambiar una de estas cosas, lee qu�
 
 - **Por qué:** si también subiera, iría y vendría a cada rato, y cada cambio da un tirón.
 - **Costo:** si la PC estaba ocupada con otra cosa, hay que elegirla de nuevo para volver a alta.
+
+## 11. El aro congela el mundo por completo
+
+- **Por qué:** así se elige con calma aunque vayas a toda velocidad entre edificios, y no hace falta aprender una tecla por poder.
+- **Descartado:** cámara lenta mientras se elige. Se parecería demasiado al poder de tiempo lento.
+
+## 12. Mirar y volar son lo mismo, salvo con el clic derecho
+
+- **Por qué:** volar hacia donde miras es lo más natural y no pide otra mano. Pero así no se podía subir y ver abajo: para eso está la mirada libre.
+
+## 13. El tiempo lento frena el mundo, no al héroe
+
+- **Por qué:** así se siente como un poder. Si todo fuera más lento, solo sería una repetición en cámara lenta.
+- **Costo:** hay dos relojes, y cada cosa nueva tiene que usar el que le toca.
+
+## 14. La embestida no aturde
+
+- **Por qué:** en un choque normal el héroe pierde el control; aquí es él quien golpea.

@@ -40,8 +40,11 @@ El juego abre en http://localhost:5174. El puerto es fijo: si está ocupado, Vit
 
 | Archivo | Revisa |
 |---|---|
-| `flight.test.ts` | Velocidades, saltos, picada, caída, choques y agua |
+| `flight.test.ts` | Velocidades, saltos, picada, caída, embestida, choques y agua |
 | `wave.test.ts` | Carga, alcance y diferencias entre las ondas |
+| `powers.test.ts`, `beam.test.ts` | Elección en el aro; puntería, alcance y barrido del rayo |
+| `grip.test.ts`, `tempo.test.ts` | Qué levanta la telequinesis y cómo lo lanza; duración del tiempo lento |
+| `glance.test.ts` | Mirada libre: topes y regreso |
 | `props.test.ts` | Objetos sueltos, árboles y física |
 | `glass.test.ts` | Qué ventanas se rompen |
 | `blocks.test.ts` | Trazo de la ciudad: nada flota, se encima ni tapa las avenidas |

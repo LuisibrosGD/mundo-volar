@@ -4,7 +4,7 @@ Juego de un superhéroe que vuela, en tercera persona y en el navegador. TypeScr
 
 - Qué es y qué reglas sigue: [docs/diseno.md](docs/diseno.md)
 - Cómo funciona por dentro y sus límites: [docs/arquitectura.md](docs/arquitectura.md)
-- Cómo agregar un héroe, onda, objeto, edificio, ajuste o tecla: [docs/ampliar.md](docs/ampliar.md)
+- Cómo agregar un héroe, poder, onda, objeto, edificio, ajuste o tecla: [docs/ampliar.md](docs/ampliar.md)
 - Por qué se decidió cada cosa: [docs/decisiones.md](docs/decisiones.md)
 - Reglas del código y cómo revisar un cambio: [CONTRIBUTING.md](CONTRIBUTING.md)
 

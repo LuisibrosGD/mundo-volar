@@ -51,7 +51,9 @@ Estados: **en suelo** (caminar y correr), **flotar**, **volar**, **picada** y **
 | Espacio | En el suelo: un toque salta y mantenerlo carga un salto más alto, quieto, caminando o corriendo; dos toques, vuela. Volando: subir |
 | Q | Bajar; mantenida a buena altura, picada |
 | Shift | Acelerar al máximo |
-| Clic (mantener y soltar) | Cargar y soltar la onda |
+| Clic | Usar el poder. Onda y telequinesis: mantener y soltar. Rayo: mantener. Embestida y tiempo lento: un clic |
+| Clic derecho (mantener) | Ver a otro lado sin cambiar el rumbo; al soltar, la vista regresa |
+| E (mantener) | Detener el mundo y elegir poder con el mouse |
 | 1, 2, 3 | Eclipse, Espectro, Obsidiana; en vuelo y en la pantalla de elegir héroe |
 | R | Reiniciar los objetos del barrio |
 | Esc | Pausa y ajustes |
@@ -66,7 +68,7 @@ No se usa Ctrl, porque Ctrl+W cierra la pestaña.
 - **Aterrizaje:** despacio, cae de pie; en picada, cae con rodilla y puño y suelta una onda automática según la velocidad.
 - **Agua:** volando bajo levanta una estela. No se bucea: el mar funciona como suelo blando, con salpicadura.
 
-**Cámara:** lo sigue por detrás con un ligero retraso. Al acelerar se aleja y abre el ángulo, de 60 a 95 grados. Nunca atraviesa edificios. La sacudida y la apertura se pueden bajar en ajustes por si marean.
+**Cámara:** lo sigue por detrás con un ligero retraso. Al acelerar se aleja y abre el ángulo, de 60 a 95 grados. Nunca atraviesa edificios. Con el clic derecho se aparta del rumbo: así se puede subir y ver la ciudad abajo. La sacudida y la apertura se pueden bajar en ajustes por si marean.
 
 ## Los tres héroes
 
@@ -89,6 +91,17 @@ Comparten esqueleto, controles y sistema de vuelo; cambian el modelo, los númer
 **Modelos:** hechos en Blender con scripts guardados en el proyecto y exportados a GLB. Formas simples y angulosas. Se revisan con el usuario antes de animarlos. Si la anatomía no convence, la alternativa es un cuerpo base de licencia libre con el traje encima.
 
 **Movimiento:** unas ocho poses (de pie, correr, flotar, volar, máxima, frenar, cargar, aterrizar) que se mezclan según velocidad y giro. La capa es una tela sencilla simulada en vivo.
+
+## Poderes
+
+Los tres héroes tienen los mismos poderes, cada uno a su estilo. Se usan con clic.
+
+- **Aro:** al mantener E el mundo se congela, con todo y sonido; la imagen se oscurece y aparece un aro. El mouse señala un poder sin mover la cámara. Al soltar E todo sigue donde estaba. Fuera del aro no hay marcadores: solo el nombre del poder, un momento.
+- **Onda:** la de la sección siguiente. La que sale sola al caer en picada no depende del poder elegido.
+- **Rayo:** continuo mientras se mantiene el clic, sin gastar energía. Pega donde mira el centro de la pantalla, hasta unos 200 m. Rompe ventanas y empuja lo suelto; no atraviesa edificios.
+- **Telequinesis:** al mantener el clic levanta lo suelto que esté cerca del centro de la pantalla y lo lleva flotando a los lados. Al soltar lo lanza hacia donde miras, con el impulso que llevas, y rompe ventanas donde pega. Eclipse toma hasta 4 cosas; Espectro, 5; Obsidiana, 3, pero más fuerte.
+- **Embestida:** un clic y sale disparado unos 100 m en línea recta, desde el aire o el suelo. Rompe las ventanas que roza y se lleva lo suelto. Contra una pared pega sin aturdirse. Se puede repetir cada segundo.
+- **Tiempo lento:** un clic y el mundo baja a una quinta parte de su velocidad durante 8 segundos, pero el héroe no. Otro clic lo termina. Sigue activo al cambiar de poder, para combinarlos. Con Espectro es más lento y breve; con Obsidiana dura más.
 
 ## Onda de choque
 
@@ -134,6 +147,7 @@ Sin menú largo: abre con el héroe flotando ante la luna y "clic para volar". E
 3. **Héroes:** modelos, poses y capas; primero Eclipse, luego Espectro y Obsidiana con su manejo y su onda.
 4. **Barrio:** ciudad al anochecer, mar, nubes y luz.
 5. **Sonido, ajustes y rendimiento.**
+6. **Poderes:** el aro con onda, rayo, telequinesis, embestida y tiempo lento.
 
 ## Cómo saber que está listo
 
@@ -146,7 +160,7 @@ Sin menú largo: abre con el héroe flotando ante la luna y "clic para volar". E
 
 ## Para después
 
-Más barrios, rescates, carreras, lluvia y tormenta, otros poderes, control, música.
+Más barrios, rescates, carreras, lluvia y tormenta, control, música.
 
 ## A criterio de quien lo construya
 
